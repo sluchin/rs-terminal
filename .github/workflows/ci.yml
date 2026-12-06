@@ -110,7 +110,12 @@ jobs:
 
   deploy-docs:
     needs: check  # checkが成功した後に実行
+    # 公開は main への push だけ. 環境 github-pages は main のブランチだけを許可しているので, PR では必ず失敗する.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     # GitHub Pagesへデプロイするために必要な権限
     permissions:
       contents: read
@@ -195,6 +200,7 @@ jobs:
 
       # GitHub Pagesへデプロイ
       - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages
