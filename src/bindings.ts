@@ -5,7 +5,7 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 /** Commands */
 export const commands = {
 	/**
-	 *  シェルを疑似端末の中で起動します. すでに起動していれば, 終了させて置き換えます.
+	 *  シェルを疑似端末の中で起動します. 同じ ID の疑似端末が起動していれば, 終了させて置き換えます.
 	 * 
 	 *  出力は [`EVENT_OUTPUT`], 終了は [`EVENT_EXIT`] のイベントで知らせます.
 	 * 
@@ -13,6 +13,7 @@ export const commands = {
 	 * 
 	 *  * `app` - アプリケーションのハンドル (イベントの送信に使う).
 	 *  * `state` - 疑似端末の状態.
+	 *  * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 	 *  * `rows` - 行数.
 	 *  * `cols` - 桁数.
 	 * 
@@ -20,26 +21,28 @@ export const commands = {
 	 * 
 	 *  成功した場合は [`Ok`]. 起動に失敗した場合は, 理由の文字列.
 	 */
-	startPty: (rows: number, cols: number) => __TAURI_INVOKE<null>("start_pty", { rows, cols }),
+	startPty: (id: number, rows: number, cols: number) => __TAURI_INVOKE<null>("start_pty", { id, rows, cols }),
 	/**
 	 *  疑似端末に文字列を書き込みます (キー入力の送信).
 	 * 
 	 *  # Arguments
 	 * 
 	 *  * `state` - 疑似端末の状態.
+	 *  * `id` - 疑似端末の ID.
 	 *  * `data` - 書き込む文字列.
 	 * 
 	 *  # Returns
 	 * 
 	 *  成功した場合は [`Ok`]. 疑似端末が無いか, 書き込みに失敗した場合は, 理由の文字列.
 	 */
-	writePty: (data: string) => __TAURI_INVOKE<null>("write_pty", { data }),
+	writePty: (id: number, data: string) => __TAURI_INVOKE<null>("write_pty", { id, data }),
 	/**
 	 *  疑似端末の大きさを変えます.
 	 * 
 	 *  # Arguments
 	 * 
 	 *  * `state` - 疑似端末の状態.
+	 *  * `id` - 疑似端末の ID.
 	 *  * `rows` - 行数.
 	 *  * `cols` - 桁数.
 	 * 
@@ -47,14 +50,15 @@ export const commands = {
 	 * 
 	 *  成功した場合は [`Ok`]. 疑似端末が無いか, 失敗した場合は, 理由の文字列.
 	 */
-	resizePty: (rows: number, cols: number) => __TAURI_INVOKE<null>("resize_pty", { rows, cols }),
+	resizePty: (id: number, rows: number, cols: number) => __TAURI_INVOKE<null>("resize_pty", { id, rows, cols }),
 	/**
 	 *  疑似端末を終了します. 起動していなければ, 何もしません.
 	 * 
 	 *  # Arguments
 	 * 
 	 *  * `state` - 疑似端末の状態.
+	 *  * `id` - 疑似端末の ID.
 	 */
-	stopPty: () => __TAURI_INVOKE<void>("stop_pty"),
+	stopPty: (id: number) => __TAURI_INVOKE<void>("stop_pty", { id }),
 };
 

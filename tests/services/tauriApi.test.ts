@@ -22,42 +22,54 @@ describe("tauriApi", () => {
     listen.mockReset();
   });
 
-  it("startPty は start_pty を行数と桁数つきで呼ぶ", async () => {
-    await startPty(24, 80);
-    expect(invoke).toHaveBeenCalledWith("start_pty", { rows: 24, cols: 80 });
+  it("startPty は start_pty を ID と行数と桁数つきで呼ぶ", async () => {
+    await startPty(3, 24, 80);
+    expect(invoke).toHaveBeenCalledWith("start_pty", {
+      id: 3,
+      rows: 24,
+      cols: 80,
+    });
   });
 
   it("writePty は write_pty を呼ぶ", async () => {
-    await writePty("ls\r");
-    expect(invoke).toHaveBeenCalledWith("write_pty", { data: "ls\r" });
+    await writePty(3, "ls\r");
+    expect(invoke).toHaveBeenCalledWith("write_pty", { id: 3, data: "ls\r" });
   });
 
   it("resizePty は resize_pty を呼ぶ", async () => {
-    await resizePty(30, 100);
-    expect(invoke).toHaveBeenCalledWith("resize_pty", { rows: 30, cols: 100 });
+    await resizePty(3, 30, 100);
+    expect(invoke).toHaveBeenCalledWith("resize_pty", {
+      id: 3,
+      rows: 30,
+      cols: 100,
+    });
   });
 
   it("stopPty は stop_pty を呼ぶ", async () => {
-    await stopPty();
-    expect(invoke).toHaveBeenCalledWith("stop_pty");
+    await stopPty(3);
+    expect(invoke).toHaveBeenCalledWith("stop_pty", { id: 3 });
   });
 
-  it("onPtyOutput は出力のイベントのペイロードを渡す", async () => {
+  it("onPtyOutput は、自分の ID の出力だけを渡す", async () => {
     const unlisten = vi.fn();
     listen.mockResolvedValue(unlisten);
     const handler = vi.fn();
-    expect(await onPtyOutput(handler)).toBe(unlisten);
+    expect(await onPtyOutput(3, handler)).toBe(unlisten);
     expect(listen.mock.calls[0][0]).toBe("pty-output");
-    listen.mock.calls[0][1]({ payload: "hello" });
+    listen.mock.calls[0][1]({ payload: { id: 4, data: "other" } });
+    expect(handler).not.toHaveBeenCalled();
+    listen.mock.calls[0][1]({ payload: { id: 3, data: "hello" } });
     expect(handler).toHaveBeenCalledWith("hello");
   });
 
-  it("onPtyExit は終了のイベントで呼ぶ", async () => {
+  it("onPtyExit は、自分の ID の終了だけを渡す", async () => {
     listen.mockResolvedValue(vi.fn());
     const handler = vi.fn();
-    await onPtyExit(handler);
+    await onPtyExit(3, handler);
     expect(listen.mock.calls[0][0]).toBe("pty-exit");
-    listen.mock.calls[0][1]({ payload: null });
+    listen.mock.calls[0][1]({ payload: { id: 4 } });
+    expect(handler).not.toHaveBeenCalled();
+    listen.mock.calls[0][1]({ payload: { id: 3 } });
     expect(handler).toHaveBeenCalledOnce();
   });
 });

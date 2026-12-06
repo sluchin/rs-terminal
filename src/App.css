@@ -7,9 +7,98 @@ body,
 }
 
 .app {
+  display: flex;
+  flex-direction: column;
   height: 100%;
-  padding: 4px;
   box-sizing: border-box;
+  font-family: sans-serif;
+  font-size: 13px;
+}
+
+.tab-bar {
+  display: flex;
+  align-items: stretch;
+  background: #101218;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  color: #9aa0ad;
+}
+
+.tab-active {
+  background: #181a20;
+  color: #e6e6e6;
+}
+
+.tab button,
+.tab-new {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 10px;
+}
+
+.tab-close {
+  padding: 6px 8px;
+  opacity: 0.6;
+}
+
+.tab-close:hover {
+  opacity: 1;
+}
+
+.tab-new {
+  color: #9aa0ad;
+}
+
+.tab-panels {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.tab-panel {
+  display: none;
+  height: 100%;
+}
+
+.tab-panel-active {
+  display: block;
+}
+
+.split {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+.split-row {
+  flex-direction: row;
+}
+
+.split-column {
+  flex-direction: column;
+}
+
+.split > * {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 2px;
+  border: 1px solid transparent;
+}
+
+.pane-active {
+  border-color: #3b6ea8;
 }
 
 .terminal-view {

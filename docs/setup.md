@@ -53,7 +53,8 @@ npm run tauri:dev
 rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
 │   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
-│   ├── components/           TerminalView.tsx (xterm.js の表示)
+│   ├── layout.ts             タブと分割の状態 (reducer) と、キーの割り当て
+│   ├── components/           TerminalView.tsx (xterm.js の表示)、PaneTree.tsx (分割した画面)、TabBar.tsx (タブ)
 │   └── services/             tauriApi.ts (IPC の呼び出し)
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)
 ├── src-tauri/                バックエンド (Rust)
@@ -69,15 +70,17 @@ rs-terminal/
 
 | コマンド | 内容 |
 | :--- | :--- |
-| `start_pty(rows, cols)` | シェルを疑似端末の中で起動する (起動済みなら置き換える) |
-| `write_pty(data)` | 疑似端末へ入力を送る |
-| `resize_pty(rows, cols)` | 疑似端末の大きさを変える |
-| `stop_pty()` | 疑似端末を終了する |
+| `start_pty(id, rows, cols)` | シェルを疑似端末の中で起動する (同じ ID が起動済みなら置き換える) |
+| `write_pty(id, data)` | 疑似端末へ入力を送る |
+| `resize_pty(id, rows, cols)` | 疑似端末の大きさを変える |
+| `stop_pty(id)` | 疑似端末を終了する |
+
+疑似端末の ID は、フロントエンドが決めます。出力を受け取る側が、起動の前に登録できるようにするためです。
 
 | イベント | 内容 |
 | :--- | :--- |
-| `pty-output` | 疑似端末の出力 (文字列) |
-| `pty-exit` | 疑似端末の中のプロセスの終了 |
+| `pty-output` | 疑似端末の出力 (`{ id, data }`) |
+| `pty-exit` | 疑似端末の中のプロセスの終了 (`{ id }`) |
 
 新しいコマンドを足すときは、`#[tauri::command]` の後に `#[specta::specta]` を付けて、`src-tauri/src/lib.rs` の `specta_builder` の `collect_commands!` に登録します。そのあと `npm run bindings:generate` で `src/bindings.ts` を作り直し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。作り直しや足し忘れがあると、`cargo test` の `test_specta_builder_bindings_up_to_date` か `test_capabilities_allow_every_command` が失敗します。
 

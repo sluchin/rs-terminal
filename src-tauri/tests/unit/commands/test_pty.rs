@@ -16,15 +16,15 @@ fn test_start_write_resize_and_stop() {
     handle.listen(EVENT_OUTPUT, move |event| {
         let _ = out_tx.send(event.payload().to_string());
     });
-    let (exit_tx, exit_rx) = mpsc::channel::<()>();
-    handle.listen(EVENT_EXIT, move |_| {
-        let _ = exit_tx.send(());
+    let (exit_tx, exit_rx) = mpsc::channel::<String>();
+    handle.listen(EVENT_EXIT, move |event| {
+        let _ = exit_tx.send(event.payload().to_string());
     });
 
-    start_pty(handle.clone(), app.state(), 24, 80).expect("start");
-    resize_pty(app.state(), 30, 100).expect("resize");
-    write_pty(app.state(), "echo rsterminal-marker\n".to_string()).expect("write");
-    // シェルがエコーするので、出力のイベントが届く
+    start_pty(handle.clone(), app.state(), 7, 24, 80).expect("start");
+    resize_pty(app.state(), 7, 30, 100).expect("resize");
+    write_pty(app.state(), 7, "echo rsterminal-marker\n".to_string()).expect("write");
+    // シェルがエコーするので、出力のイベントが ID つきで届く
     let mut all = String::new();
     while !all.contains("rsterminal-marker") {
         all.push_str(
@@ -33,10 +33,12 @@ fn test_start_write_resize_and_stop() {
                 .expect("出力のイベント"),
         );
     }
-    write_pty(app.state(), "exit\n".to_string()).expect("write exit");
-    exit_rx
+    assert!(all.contains(r#""id":7"#));
+    write_pty(app.state(), 7, "exit\n".to_string()).expect("write exit");
+    let exit = exit_rx
         .recv_timeout(Duration::from_secs(10))
         .expect("終了のイベント");
-    stop_pty(app.state());
-    assert!(write_pty(app.state(), "x".to_string()).is_err());
+    assert_eq!(exit, r#"{"id":7}"#);
+    stop_pty(app.state(), 7);
+    assert!(write_pty(app.state(), 7, "x".to_string()).is_err());
 }
