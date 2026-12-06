@@ -64,6 +64,8 @@ export default function TerminalView({
   const searchRef = useRef<SearchAddon | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [regex, setRegex] = useState(false);
   // 検索を開く操作の回数. 開いたままでも, 入力欄にフォーカスを戻すために数える.
   const [findRequests, setFindRequests] = useState(0);
   const terminalRef = useRef<Terminal | null>(null);
@@ -181,12 +183,36 @@ export default function TerminalView({
     terminalRef.current?.focus();
   };
 
+  /** 検索の方向と, 区別の設定で, 検索する. */
+  const runSearch = (
+    text: string,
+    direction: "next" | "previous",
+    options: { caseSensitive: boolean; regex: boolean; incremental?: boolean },
+  ): void => {
+    const search = searchRef.current;
+    if (direction === "next") search?.findNext(text, options);
+    else search?.findPrevious(text, options);
+  };
+
+  const find = (direction: "next" | "previous"): void =>
+    runSearch(query, direction, { caseSensitive, regex });
+
+  /** 区別の設定を切り替えて, 入力済みの文字列を, 設定し直して検索する. */
+  const toggle = (name: "caseSensitive" | "regex"): void => {
+    const next = {
+      caseSensitive: name === "caseSensitive" ? !caseSensitive : caseSensitive,
+      regex: name === "regex" ? !regex : regex,
+    };
+    setCaseSensitive(next.caseSensitive);
+    setRegex(next.regex);
+    if (query !== "") runSearch(query, "next", next);
+  };
+
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "Escape") {
       closeSearch();
     } else if (event.key === "Enter" && query !== "") {
-      if (event.shiftKey) searchRef.current?.findPrevious(query);
-      else searchRef.current?.findNext(query);
+      find(event.shiftKey ? "previous" : "next");
     }
   };
 
@@ -219,7 +245,9 @@ export default function TerminalView({
             onChange={(event) => {
               setQuery(event.target.value);
               if (event.target.value !== "") {
-                searchRef.current?.findNext(event.target.value, {
+                runSearch(event.target.value, "next", {
+                  caseSensitive,
+                  regex,
                   incremental: true,
                 });
               }
@@ -227,16 +255,30 @@ export default function TerminalView({
             onKeyDown={onSearchKeyDown}
           />
           <button
+            aria-label="大文字と小文字を区別する"
+            aria-pressed={caseSensitive}
+            onClick={() => toggle("caseSensitive")}
+          >
+            Aa
+          </button>
+          <button
+            aria-label="正規表現"
+            aria-pressed={regex}
+            onClick={() => toggle("regex")}
+          >
+            .*
+          </button>
+          <button
             aria-label="前を検索"
             disabled={query === ""}
-            onClick={() => searchRef.current?.findPrevious(query)}
+            onClick={() => find("previous")}
           >
             ↑
           </button>
           <button
             aria-label="次を検索"
             disabled={query === ""}
-            onClick={() => searchRef.current?.findNext(query)}
+            onClick={() => find("next")}
           >
             ↓
           </button>

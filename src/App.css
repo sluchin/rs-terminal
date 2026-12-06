@@ -203,3 +203,7 @@ body,
   opacity: 0.4;
   cursor: default;
 }
+
+.search-bar button[aria-pressed="true"] {
+  background: #3b6ea8;
+}

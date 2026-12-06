@@ -97,6 +97,9 @@ const wrap = (ui: ReactElement) => (
 let resizeCallback: () => void;
 const disconnect = vi.fn();
 
+/** 大文字と小文字の区別も正規表現も、使わない検索の設定. */
+const NO_FLAGS = { caseSensitive: false, regex: false };
+
 describe("TerminalView", () => {
   let dataHandler: (data: string) => void;
   let outputHandler: (text: string) => void;
@@ -398,6 +401,8 @@ describe("TerminalView", () => {
       const input = screen.getByLabelText("検索");
       fireEvent.change(input, { target: { value: "abc" } });
       expect(mocks.search.findNext).toHaveBeenCalledWith("abc", {
+        caseSensitive: false,
+        regex: false,
         incremental: true,
       });
       mocks.search.findNext.mockClear();
@@ -412,9 +417,9 @@ describe("TerminalView", () => {
       fireEvent.change(input, { target: { value: "abc" } });
       mocks.search.findNext.mockClear();
       fireEvent.keyDown(input, { key: "Enter" });
-      expect(mocks.search.findNext).toHaveBeenCalledWith("abc");
+      expect(mocks.search.findNext).toHaveBeenCalledWith("abc", NO_FLAGS);
       fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
-      expect(mocks.search.findPrevious).toHaveBeenCalledWith("abc");
+      expect(mocks.search.findPrevious).toHaveBeenCalledWith("abc", NO_FLAGS);
     });
 
     it("入力が空なら、Enter でも検索しない。ほかのキーも、何もしない", async () => {
@@ -436,9 +441,45 @@ describe("TerminalView", () => {
       });
       mocks.search.findNext.mockClear();
       fireEvent.click(screen.getByLabelText("次を検索"));
-      expect(mocks.search.findNext).toHaveBeenCalledWith("abc");
+      expect(mocks.search.findNext).toHaveBeenCalledWith("abc", NO_FLAGS);
       fireEvent.click(screen.getByLabelText("前を検索"));
-      expect(mocks.search.findPrevious).toHaveBeenCalledWith("abc");
+      expect(mocks.search.findPrevious).toHaveBeenCalledWith("abc", NO_FLAGS);
+    });
+
+    it("大文字と小文字の区別と、正規表現を切り替えて、検索し直す", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      const caseButton = screen.getByLabelText("大文字と小文字を区別する");
+      const regexButton = screen.getByLabelText("正規表現");
+      expect(caseButton.getAttribute("aria-pressed")).toBe("false");
+      // 入力が空のあいだは、切り替えても検索しない
+      fireEvent.click(caseButton);
+      expect(mocks.search.findNext).not.toHaveBeenCalled();
+      expect(caseButton.getAttribute("aria-pressed")).toBe("true");
+      const input = screen.getByLabelText("検索");
+      fireEvent.change(input, { target: { value: "a.c" } });
+      expect(mocks.search.findNext).toHaveBeenLastCalledWith("a.c", {
+        caseSensitive: true,
+        regex: false,
+        incremental: true,
+      });
+      fireEvent.click(regexButton);
+      expect(regexButton.getAttribute("aria-pressed")).toBe("true");
+      expect(mocks.search.findNext).toHaveBeenLastCalledWith("a.c", {
+        caseSensitive: true,
+        regex: true,
+      });
+      fireEvent.click(caseButton);
+      expect(mocks.search.findNext).toHaveBeenLastCalledWith("a.c", {
+        caseSensitive: false,
+        regex: true,
+      });
+      fireEvent.click(regexButton);
+      fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+      expect(mocks.search.findPrevious).toHaveBeenLastCalledWith(
+        "a.c",
+        NO_FLAGS,
+      );
     });
 
     it("Esc と閉じるボタンで、検索を閉じて、端末にフォーカスを戻す", async () => {
