@@ -20,7 +20,7 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 - ウィンドウの大きさに、端末と疑似端末の大きさを合わせる。
 - シェルが終了したら、その画面を閉じる。最後の画面が閉じたら、新しいタブを開く。
 
-### キー操作
+### キー操作 (既定)
 
 | キー | 操作 |
 | :--- | :--- |
@@ -31,7 +31,7 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 | `Ctrl+PageDown` / `Ctrl+PageUp` | 次のタブ / 前のタブ |
 | `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` | タブを右へ / 左へ動かす |
 
-macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。
+macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは、設定の `keybindings` で変えられます (下の「設定」)。
 
 ## 設定
 
@@ -51,7 +51,11 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。
   "foreground": "#cdd6f4",
   "shell": "/bin/zsh",
   "shellArgs": ["-l"],
-  "cwd": "~/work"
+  "cwd": "~/work",
+  "keybindings": {
+    "newTab": "Ctrl+T",
+    "closePane": "Ctrl+W"
+  }
 }
 ```
 
@@ -64,8 +68,30 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。
 | `shell` | 起動するシェル | 環境変数 `SHELL` (Windows では `COMSPEC`) |
 | `shellArgs` | シェルに渡す引数 | `[]` |
 | `cwd` | シェルを起動するディレクトリ。先頭の `~` はホームディレクトリ | ホームディレクトリ |
+| `keybindings` | キーの割り当て (下の表)。書いていない操作は、既定のまま | (下の表) |
 
-- フォントと配色は、アプリの起動時に読みます。変えたら、アプリを開き直します。
+### キーの割り当て
+
+`keybindings` には、操作の名前と、キーを `+` でつないだ文字列を書きます。
+
+| 操作の名前 | 内容 | 既定のキー |
+| :--- | :--- | :--- |
+| `newTab` | 新しいタブを開く | `Mod+Shift+T` |
+| `closePane` | いまの画面を閉じる | `Mod+Shift+W` |
+| `splitRow` | 左右に分ける | `Mod+Shift+E` |
+| `splitColumn` | 上下に分ける | `Mod+Shift+O` |
+| `nextTab` | 次のタブへ移る | `Mod+PageDown` |
+| `prevTab` | 前のタブへ移る | `Mod+PageUp` |
+| `moveTabNext` | タブを右へ動かす | `Mod+Shift+PageDown` |
+| `moveTabPrev` | タブを左へ動かす | `Mod+Shift+PageUp` |
+
+- 修飾キーは `Mod` (Ctrl か Cmd のどちらか)、`Ctrl`、`Cmd` (`Meta` と `Super` も可)、`Alt` (`Option` も可)、`Shift` です。最後が、キーの名前です。
+- キーの名前は、英字、数字、`F1` から `F12`、`PageUp`、`PageDown`、`Home`、`End`、`Tab`、`Enter`、`Space`、`Backspace`、`Delete`、`Insert`、`Up`、`Down`、`Left`、`Right` です。
+- 文字を打つだけのキーを奪わないよう、`Shift` 以外の修飾キーが、1 つは要ります。
+- 空の文字列 (`""`) にすると、その操作にキーを割り当てません。
+- 解釈できない割り当てと、すでに別の操作に割り当てたキーは、外して、理由を画面の上に表示します。
+
+- フォントと配色とキーの割り当ては、アプリの起動時に読みます。変えたら、アプリを開き直します。
 - シェルと引数と作業ディレクトリは、新しいタブや分割した画面を開くたびに読みます。
 - 書式が正しくないときや、読めないときは、既定の設定で動き、理由を画面の上に表示します。
 

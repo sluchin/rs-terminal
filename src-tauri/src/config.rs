@@ -12,6 +12,45 @@ pub const MIN_FONT_SIZE: u16 = 6;
 /// 文字の大きさ (px) の上限.
 pub const MAX_FONT_SIZE: u16 = 72;
 
+/// キーの割り当て. 値は, 修飾キーとキーを `+` でつないだ文字列 (例: `Mod+Shift+T`). 空の文字列なら, 割り当てない.
+///
+/// 書き方は, フロントエンド (`src/keymap.ts`) が解釈する. `Mod` は, Ctrl か Cmd のどちらか.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Keybindings {
+    /// 新しいタブを開く.
+    pub new_tab: String,
+    /// いまの画面を閉じる (タブの最後の画面なら, タブを閉じる).
+    pub close_pane: String,
+    /// いまの画面を左右に分ける.
+    pub split_row: String,
+    /// いまの画面を上下に分ける.
+    pub split_column: String,
+    /// 次のタブへ移る.
+    pub next_tab: String,
+    /// 前のタブへ移る.
+    pub prev_tab: String,
+    /// タブを右へ動かす.
+    pub move_tab_next: String,
+    /// タブを左へ動かす.
+    pub move_tab_prev: String,
+}
+
+impl Default for Keybindings {
+    fn default() -> Self {
+        Self {
+            new_tab: "Mod+Shift+T".to_string(),
+            close_pane: "Mod+Shift+W".to_string(),
+            split_row: "Mod+Shift+E".to_string(),
+            split_column: "Mod+Shift+O".to_string(),
+            next_tab: "Mod+PageDown".to_string(),
+            prev_tab: "Mod+PageUp".to_string(),
+            move_tab_next: "Mod+Shift+PageDown".to_string(),
+            move_tab_prev: "Mod+Shift+PageUp".to_string(),
+        }
+    }
+}
+
 /// 設定. JSON のキーは, キャメルケース (`fontSize` など).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(default, rename_all = "camelCase")]
@@ -30,6 +69,8 @@ pub struct Config {
     pub shell_args: Vec<String>,
     /// シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ.
     pub cwd: Option<String>,
+    /// キーの割り当て.
+    pub keybindings: Keybindings,
 }
 
 impl Default for Config {
@@ -42,6 +83,7 @@ impl Default for Config {
             shell: None,
             shell_args: Vec::new(),
             cwd: None,
+            keybindings: Keybindings::default(),
         }
     }
 }

@@ -44,7 +44,18 @@ vi.mock("@/services/tauriApi", () => mocks.api);
 import { Terminal } from "@xterm/xterm";
 import TerminalView from "@/components/TerminalView";
 import { ConfigContext } from "@/configContext";
-import type { Config } from "@/services/tauriApi";
+import type { Config, Keybindings } from "@/services/tauriApi";
+
+const DEFAULT_KEYBINDINGS: Keybindings = {
+  newTab: "Mod+Shift+T",
+  closePane: "Mod+Shift+W",
+  splitRow: "Mod+Shift+E",
+  splitColumn: "Mod+Shift+O",
+  nextTab: "Mod+PageDown",
+  prevTab: "Mod+PageUp",
+  moveTabNext: "Mod+Shift+PageDown",
+  moveTabPrev: "Mod+Shift+PageUp",
+};
 
 const config: Config = {
   fontFamily: "Test Mono",
@@ -54,6 +65,7 @@ const config: Config = {
   shell: null,
   shellArgs: [],
   cwd: null,
+  keybindings: DEFAULT_KEYBINDINGS,
 };
 
 /** 設定を渡して、表示する. */

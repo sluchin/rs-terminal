@@ -54,7 +54,8 @@ rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
 │   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
 │   ├── configContext.ts      読み込んだ設定を、端末へ渡す
-│   ├── layout.ts             タブと分割の状態 (reducer、分割の割合、タブの並べ替え) と、キーの割り当て
+│   ├── keymap.ts             キーの割り当ての解釈と、キー入力の照合
+│   ├── layout.ts             タブと分割の状態 (reducer、分割の割合、タブの並べ替え)
 │   ├── components/           TerminalView.tsx (xterm.js の表示)、PaneTree.tsx (分割した画面)、TabBar.tsx (タブ)
 │   └── services/             tauriApi.ts (IPC の呼び出し)
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)
@@ -93,6 +94,7 @@ rs-terminal/
 
 - `src-tauri/src/config.rs` の `load_from` が読みます。ファイルが無ければ既定値で、書式が正しくなければ、既定値と理由 (`ConfigResult.error`) を返します。
 - 場所は、アプリが管理する `ConfigPath` で決めます (既定は `dirs::config_dir()` の下の `rsterminal/config.json`)。テストでは、一時ファイルを指します。
+- キーの割り当ては、バックエンドは文字列のまま持ちます (`Keybindings`)。解釈と照合は、フロントエンドの `src/keymap.ts` が行い、解釈できない割り当ては、理由を画面に表示します。
 - フロントエンドは、起動時に `load_config` で 1 回読み、`ConfigContext` で端末へ渡します。シェルと引数と作業ディレクトリは、`start_pty` が、起動のたびに読みます。
 
 ## ログ

@@ -76,6 +76,18 @@ fn test_load_from_reads_the_given_items_and_keeps_the_default_for_the_rest() {
 }
 
 #[test]
+fn test_load_from_reads_a_part_of_the_keybindings() {
+    let (_dir, path) =
+        write_config(r#"{ "keybindings": { "newTab": "Ctrl+T", "closePane": "" } }"#);
+    let result = load_from(Some(&path));
+    assert_eq!(result.error, None);
+    let keys = result.config.keybindings;
+    assert_eq!(keys.new_tab, "Ctrl+T");
+    assert_eq!(keys.close_pane, "");
+    assert_eq!(keys.split_row, Keybindings::default().split_row);
+}
+
+#[test]
 fn test_load_from_clamps_the_values() {
     let (_dir, path) = write_config(r#"{ "fontSize": 500 }"#);
     assert_eq!(load_from(Some(&path)).config.font_size, MAX_FONT_SIZE);

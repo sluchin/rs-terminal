@@ -18,7 +18,18 @@ vi.mock("@/components/TerminalView", () => ({
 vi.mock("@/services/tauriApi", () => ({ loadConfig: vi.fn() }));
 
 import App from "@/App";
-import { loadConfig, type Config } from "@/services/tauriApi";
+import { loadConfig, type Config, type Keybindings } from "@/services/tauriApi";
+
+const DEFAULT_KEYBINDINGS: Keybindings = {
+  newTab: "Mod+Shift+T",
+  closePane: "Mod+Shift+W",
+  splitRow: "Mod+Shift+E",
+  splitColumn: "Mod+Shift+O",
+  nextTab: "Mod+PageDown",
+  prevTab: "Mod+PageUp",
+  moveTabNext: "Mod+Shift+PageDown",
+  moveTabPrev: "Mod+Shift+PageUp",
+};
 
 const config: Config = {
   fontFamily: "monospace",
@@ -28,11 +39,21 @@ const config: Config = {
   shell: null,
   shellArgs: [],
   cwd: null,
+  keybindings: DEFAULT_KEYBINDINGS,
 };
 
 /** 設定を読み込ませて、画面を表示する. */
-async function renderApp(error: string | null = null): Promise<void> {
-  vi.mocked(loadConfig).mockResolvedValue({ config, error });
+async function renderApp(
+  error: string | null = null,
+  keybindings: Partial<Keybindings> = {},
+): Promise<void> {
+  vi.mocked(loadConfig).mockResolvedValue({
+    config: {
+      ...config,
+      keybindings: { ...DEFAULT_KEYBINDINGS, ...keybindings },
+    },
+    error,
+  });
   render(<App />);
   await act(async () => {});
 }
@@ -67,6 +88,28 @@ describe("App", () => {
   it("読めたら、理由は表示しない", async () => {
     await renderApp();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("設定したキーの割り当てで、操作する", async () => {
+    await renderApp(null, { newTab: "Alt+N" });
+    fireEvent.keyDown(window, { code: "KeyN", altKey: true });
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    // 置き換えた古い割り当ては、効かない
+    ctrlShift("KeyT");
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("解釈できないキーの割り当ては、理由を表示する", async () => {
+    await renderApp(null, { newTab: "Mod+Foo" });
+    expect(screen.getByRole("alert")).toHaveTextContent("newTab");
+    expect(screen.getByRole("alert")).toHaveTextContent("Foo");
+  });
+
+  it("設定の読み込みの理由と、キーの割り当ての理由を、まとめて表示する", async () => {
+    await renderApp("設定ファイルの書式が正しくない", { newTab: "Mod+Foo" });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("設定ファイルの書式が正しくない");
+    expect(alert).toHaveTextContent("newTab");
   });
 
   it("設定の読み込みが失敗したら、その旨を表示する", async () => {

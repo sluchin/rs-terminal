@@ -1,17 +1,24 @@
-import { useEffect, useReducer, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  type ReactElement,
+} from "react";
 import log from "loglevel";
 import PaneTree from "@/components/PaneTree";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
-import { createLayoutState, layoutReducer, shortcutAction } from "@/layout";
+import { buildKeymap, shortcutAction } from "@/keymap";
+import { createLayoutState, layoutReducer } from "@/layout";
 import { loadConfig, type ConfigResult } from "@/services/tauriApi";
 
 /**
  * アプリケーションのルートコンポーネント.
  *
  * 設定を読み込んでから, タブの一覧と, タブごとに分割した端末を表示する.
- * 見えていないタブの端末も, 消さずに残す. キーの割り当ては {@link shortcutAction} を参照.
- * 設定ファイルを読めなかったときは, 既定の設定で動き, 理由を上に表示する.
+ * 見えていないタブの端末も, 消さずに残す. キーの割り当ては, 設定の `keybindings` で決める ({@link buildKeymap}).
+ * 設定ファイルを読めなかったときと, 解釈できないキーの割り当てがあったときは, 理由を上に表示する.
  *
  * @returns 画面全体.
  */
@@ -34,10 +41,16 @@ export default function App(): ReactElement | null {
       });
   }, []);
 
+  const keymap = useMemo(
+    () => (loaded === null ? null : buildKeymap(loaded.config.keybindings)),
+    [loaded],
+  );
+
   useEffect(() => {
+    if (keymap === null) return;
     // 端末 (xterm.js) より先に受け取り, 割り当てたキーは端末へ渡さない.
     const onKeyDown = (event: KeyboardEvent): void => {
-      const action = shortcutAction(event);
+      const action = shortcutAction(event, keymap);
       if (action) {
         event.preventDefault();
         event.stopPropagation();
@@ -46,7 +59,7 @@ export default function App(): ReactElement | null {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, []);
+  }, [keymap]);
 
   if (failure !== null) {
     return (
@@ -57,14 +70,23 @@ export default function App(): ReactElement | null {
       </main>
     );
   }
-  if (loaded === null) return null;
+  if (loaded === null || keymap === null) return null;
+
+  const messages = [
+    ...(loaded.error === null ? [] : [loaded.error]),
+    ...keymap.errors,
+  ];
 
   return (
     <ConfigContext.Provider value={loaded.config}>
       <main className="app" style={{ background: loaded.config.background }}>
-        {loaded.error !== null && !dismissed && (
+        {messages.length > 0 && !dismissed && (
           <div role="alert" className="config-error">
-            <span>{loaded.error}</span>
+            <div>
+              {messages.map((message) => (
+                <div key={message}>{message}</div>
+              ))}
+            </div>
             <button onClick={() => setDismissed(true)}>閉じる</button>
           </div>
         )}

@@ -114,6 +114,8 @@ export type Config_Deserialize = {
 	shellArgs?: string[],
 	/**  シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ. */
 	cwd?: string | null,
+	/**  キーの割り当て. */
+	keybindings?: Keybindings_Deserialize,
 };
 
 /**  設定. JSON のキーは, キャメルケース (`fontSize` など). */
@@ -132,5 +134,62 @@ export type Config_Serialize = {
 	shellArgs: string[],
 	/**  シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ. */
 	cwd: string | null,
+	/**  キーの割り当て. */
+	keybindings: Keybindings_Serialize,
+};
+
+/**
+ *  キーの割り当て. 値は, 修飾キーとキーを `+` でつないだ文字列 (例: `Mod+Shift+T`). 空の文字列なら, 割り当てない.
+ * 
+ *  書き方は, フロントエンド (`src/keymap.ts`) が解釈する. `Mod` は, Ctrl か Cmd のどちらか.
+ */
+export type Keybindings = Keybindings_Serialize | Keybindings_Deserialize;
+
+/**
+ *  キーの割り当て. 値は, 修飾キーとキーを `+` でつないだ文字列 (例: `Mod+Shift+T`). 空の文字列なら, 割り当てない.
+ * 
+ *  書き方は, フロントエンド (`src/keymap.ts`) が解釈する. `Mod` は, Ctrl か Cmd のどちらか.
+ */
+export type Keybindings_Deserialize = {
+	/**  新しいタブを開く. */
+	newTab?: string,
+	/**  いまの画面を閉じる (タブの最後の画面なら, タブを閉じる). */
+	closePane?: string,
+	/**  いまの画面を左右に分ける. */
+	splitRow?: string,
+	/**  いまの画面を上下に分ける. */
+	splitColumn?: string,
+	/**  次のタブへ移る. */
+	nextTab?: string,
+	/**  前のタブへ移る. */
+	prevTab?: string,
+	/**  タブを右へ動かす. */
+	moveTabNext?: string,
+	/**  タブを左へ動かす. */
+	moveTabPrev?: string,
+};
+
+/**
+ *  キーの割り当て. 値は, 修飾キーとキーを `+` でつないだ文字列 (例: `Mod+Shift+T`). 空の文字列なら, 割り当てない.
+ * 
+ *  書き方は, フロントエンド (`src/keymap.ts`) が解釈する. `Mod` は, Ctrl か Cmd のどちらか.
+ */
+export type Keybindings_Serialize = {
+	/**  新しいタブを開く. */
+	newTab: string,
+	/**  いまの画面を閉じる (タブの最後の画面なら, タブを閉じる). */
+	closePane: string,
+	/**  いまの画面を左右に分ける. */
+	splitRow: string,
+	/**  いまの画面を上下に分ける. */
+	splitColumn: string,
+	/**  次のタブへ移る. */
+	nextTab: string,
+	/**  前のタブへ移る. */
+	prevTab: string,
+	/**  タブを右へ動かす. */
+	moveTabNext: string,
+	/**  タブを左へ動かす. */
+	moveTabPrev: string,
 };
 

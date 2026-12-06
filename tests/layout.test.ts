@@ -5,7 +5,6 @@ import {
   leaves,
   removeLeaf,
   setRatioAt,
-  shortcutAction,
   splitLeaf,
   type LayoutState,
   type PaneNode,
@@ -283,53 +282,5 @@ describe("layoutReducer", () => {
     expect(layoutReducer(state, { type: "selectPane", paneId: 999 })).toBe(
       state,
     );
-  });
-});
-
-describe("shortcutAction", () => {
-  const key = (code: string, mods: Partial<Record<string, boolean>> = {}) =>
-    shortcutAction({
-      code,
-      ctrlKey: false,
-      metaKey: false,
-      shiftKey: false,
-      ...mods,
-    });
-
-  it("Ctrl+Shift+T/W/E/O", () => {
-    const m = { ctrlKey: true, shiftKey: true };
-    expect(key("KeyT", m)).toEqual({ type: "newTab" });
-    expect(key("KeyW", m)).toEqual({ type: "closeActivePane" });
-    expect(key("KeyE", m)).toEqual({ type: "split", direction: "row" });
-    expect(key("KeyO", m)).toEqual({ type: "split", direction: "column" });
-  });
-
-  it("Cmd でも同じ", () => {
-    expect(key("KeyT", { metaKey: true, shiftKey: true })).toEqual({
-      type: "newTab",
-    });
-  });
-
-  it("Ctrl+PageDown/PageUp", () => {
-    expect(key("PageDown", { ctrlKey: true })).toEqual({
-      type: "cycleTab",
-      delta: 1,
-    });
-    expect(key("PageUp", { ctrlKey: true })).toEqual({
-      type: "cycleTab",
-      delta: -1,
-    });
-  });
-
-  it("Ctrl+Shift+PageDown/PageUp", () => {
-    const m = { ctrlKey: true, shiftKey: true };
-    expect(key("PageDown", m)).toEqual({ type: "moveActiveTab", delta: 1 });
-    expect(key("PageUp", m)).toEqual({ type: "moveActiveTab", delta: -1 });
-  });
-
-  it("割り当てていないキーは null", () => {
-    expect(key("KeyT")).toBeNull();
-    expect(key("KeyX", { ctrlKey: true, shiftKey: true })).toBeNull();
-    expect(key("KeyA", { ctrlKey: true })).toBeNull();
   });
 });

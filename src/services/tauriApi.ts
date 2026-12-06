@@ -2,11 +2,14 @@ import {
   commands,
   type Config_Serialize,
   type ConfigResult_Serialize,
+  type Keybindings_Serialize,
 } from "@/bindings";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 /** 設定 (`config.json`). */
 export type Config = Config_Serialize;
+/** キーの割り当て (設定の `keybindings`). */
+export type Keybindings = Keybindings_Serialize;
 /** 設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
 export type ConfigResult = ConfigResult_Serialize;
 
