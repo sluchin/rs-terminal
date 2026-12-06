@@ -53,7 +53,7 @@ npm run tauri:dev
 rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
 │   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
-│   ├── layout.ts             タブと分割の状態 (reducer) と、キーの割り当て
+│   ├── layout.ts             タブと分割の状態 (reducer、分割の割合、タブの並べ替え) と、キーの割り当て
 │   ├── components/           TerminalView.tsx (xterm.js の表示)、PaneTree.tsx (分割した画面)、TabBar.tsx (タブ)
 │   └── services/             tauriApi.ts (IPC の呼び出し)
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)

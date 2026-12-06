@@ -7,9 +7,16 @@ export type PaneNode =
   | {
       kind: "split";
       direction: Direction;
+      /** 先 (左か上) が占める割合 (0 から 1). */
+      ratio: number;
       first: PaneNode;
       second: PaneNode;
     };
+
+/** 分割の割合の下限. 小さくしすぎて, 画面が見えなくならないようにする. */
+export const MIN_RATIO = 0.1;
+/** 分割の割合の既定値. */
+export const DEFAULT_RATIO = 0.5;
 
 /** タブ. 分割した画面の木と, キー入力を受ける画面を持つ. */
 export interface Tab {
@@ -33,6 +40,9 @@ export type LayoutAction =
   | { type: "closeTab"; tabId: number }
   | { type: "selectTab"; tabId: number }
   | { type: "cycleTab"; delta: number }
+  | { type: "moveTab"; tabId: number; toIndex: number }
+  | { type: "moveActiveTab"; delta: number }
+  | { type: "resize"; tabId: number; path: number[]; ratio: number }
   | { type: "split"; direction: Direction }
   | { type: "closePane"; paneId: number }
   | { type: "closeActivePane" }
@@ -70,6 +80,7 @@ export function splitLeaf(
       ? {
           kind: "split",
           direction,
+          ratio: DEFAULT_RATIO,
           first: node,
           second: { kind: "leaf", id: newId },
         }
@@ -80,6 +91,27 @@ export function splitLeaf(
     first: splitLeaf(node.first, id, direction, newId),
     second: splitLeaf(node.second, id, direction, newId),
   };
+}
+
+/**
+ * 枝の割合を変える.
+ *
+ * @param node - 木.
+ * @param path - 根から枝までの道筋. 先 (左か上) の子は 0, 後の子は 1.
+ * @param ratio - 新しい割合.
+ * @returns 変えたあとの木. 道筋が枝に着かないときは, 同じ木.
+ */
+export function setRatioAt(
+  node: PaneNode,
+  path: number[],
+  ratio: number,
+): PaneNode {
+  if (node.kind === "leaf") return node;
+  if (path.length === 0) return { ...node, ratio };
+  const [head, ...rest] = path;
+  return head === 0
+    ? { ...node, first: setRatioAt(node.first, rest, ratio) }
+    : { ...node, second: setRatioAt(node.second, rest, ratio) };
 }
 
 /**
@@ -152,6 +184,23 @@ function removeTabAt(state: LayoutState, index: number): LayoutState {
 }
 
 /**
+ * タブを別の位置へ動かす.
+ *
+ * @param state - 状態.
+ * @param from - 動かすタブの位置.
+ * @param to - 動かした先の位置. 範囲の外なら, 端に寄せる.
+ * @returns 動かしたあとの状態. 位置が変わらないときは, 同じ状態.
+ */
+function moveTabAt(state: LayoutState, from: number, to: number): LayoutState {
+  const target = Math.min(Math.max(to, 0), state.tabs.length - 1);
+  if (from < 0 || from === target) return state;
+  const tabs = [...state.tabs];
+  const [moved] = tabs.splice(from, 1);
+  tabs.splice(target, 0, moved);
+  return { ...state, tabs };
+}
+
+/**
  * 状態に, 操作を適用する.
  *
  * @param state - いまの状態.
@@ -184,6 +233,32 @@ export function layoutReducer(
       const count = state.tabs.length;
       const next = (((index + action.delta) % count) + count) % count;
       return { ...state, activeTabId: state.tabs[next].id };
+    }
+    case "moveTab":
+      return moveTabAt(
+        state,
+        state.tabs.findIndex((tab) => tab.id === action.tabId),
+        action.toIndex,
+      );
+    case "moveActiveTab": {
+      const index = state.tabs.findIndex((tab) => tab.id === state.activeTabId);
+      const target = index + action.delta;
+      // 端のタブを, さらに端へ動かす操作は, 何もしない (回り込まない)
+      return target < 0 || target >= state.tabs.length
+        ? state
+        : moveTabAt(state, index, target);
+    }
+    case "resize": {
+      if (!Number.isFinite(action.ratio)) return state;
+      const ratio = Math.min(Math.max(action.ratio, MIN_RATIO), 1 - MIN_RATIO);
+      return {
+        ...state,
+        tabs: state.tabs.map((tab) =>
+          tab.id === action.tabId
+            ? { ...tab, root: setRatioAt(tab.root, action.path, ratio) }
+            : tab,
+        ),
+      };
     }
     case "split": {
       const index = state.tabs.findIndex((tab) => tab.id === state.activeTabId);
@@ -242,6 +317,7 @@ export function layoutReducer(
  * | Ctrl (または Cmd) + Shift + E | 左右に分ける |
  * | Ctrl (または Cmd) + Shift + O | 上下に分ける |
  * | Ctrl (または Cmd) + PageDown / PageUp | 次 / 前のタブ |
+ * | Ctrl (または Cmd) + Shift + PageDown / PageUp | タブを右 / 左へ動かす |
  *
  * @param event - キー入力 (必要な項目だけ).
  * @returns 操作. 対応するキーでなければ `null`.
@@ -263,6 +339,10 @@ export function shortcutAction(event: {
         return { type: "split", direction: "row" };
       case "KeyO":
         return { type: "split", direction: "column" };
+      case "PageDown":
+        return { type: "moveActiveTab", delta: 1 };
+      case "PageUp":
+        return { type: "moveActiveTab", delta: -1 };
     }
     return null;
   }

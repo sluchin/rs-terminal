@@ -40,6 +40,9 @@ export default function App(): ReactElement {
         onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
         onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
         onNew={() => dispatch({ type: "newTab" })}
+        onMove={(tabId, toIndex) =>
+          dispatch({ type: "moveTab", tabId, toIndex })
+        }
       />
       <div className="tab-panels">
         {state.tabs.map((tab) => (
@@ -56,6 +59,9 @@ export default function App(): ReactElement {
               activePane={tab.id === state.activeTabId ? tab.activePane : null}
               onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
               onExit={(paneId) => dispatch({ type: "closePane", paneId })}
+              onResize={(path, ratio) =>
+                dispatch({ type: "resize", tabId: tab.id, path, ratio })
+              }
             />
           </div>
         ))}

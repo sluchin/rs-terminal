@@ -4,7 +4,12 @@ import TabBar from "@/components/TabBar";
 
 describe("TabBar", () => {
   const setup = () => {
-    const handlers = { onSelect: vi.fn(), onClose: vi.fn(), onNew: vi.fn() };
+    const handlers = {
+      onSelect: vi.fn(),
+      onClose: vi.fn(),
+      onNew: vi.fn(),
+      onMove: vi.fn(),
+    };
     render(<TabBar tabIds={[1, 3]} activeId={3} {...handlers} />);
     return handlers;
   };
@@ -33,5 +38,36 @@ describe("TabBar", () => {
     const { onNew } = setup();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
     expect(onNew).toHaveBeenCalledOnce();
+  });
+
+  it("タブをドラッグして別のタブへ落とすと、その位置へ動かす", () => {
+    const { onMove } = setup();
+    const [first, second] = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.parentElement as HTMLElement);
+    fireEvent.dragStart(second);
+    fireEvent.dragOver(first);
+    fireEvent.drop(first);
+    expect(onMove).toHaveBeenCalledWith(3, 0);
+  });
+
+  it("ドラッグしていなければ、落としても動かさない", () => {
+    const { onMove } = setup();
+    const [first] = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.parentElement as HTMLElement);
+    fireEvent.drop(first);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("落としたあとは、続けて落としても動かさない", () => {
+    const { onMove } = setup();
+    const [first, second] = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.parentElement as HTMLElement);
+    fireEvent.dragStart(second);
+    fireEvent.drop(first);
+    fireEvent.drop(first);
+    expect(onMove).toHaveBeenCalledOnce();
   });
 });

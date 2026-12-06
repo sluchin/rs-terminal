@@ -104,4 +104,46 @@ describe("App", () => {
     expect(event.defaultPrevented).toBe(false);
     expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
+
+  it("境界をドラッグすると、割合が変わる", () => {
+    render(<App />);
+    ctrlShift("KeyE");
+    const split = document.querySelector(".split") as HTMLElement;
+    vi.spyOn(split, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 500,
+    } as DOMRect);
+    fireEvent.mouseDown(screen.getByRole("separator"));
+    fireEvent.mouseMove(window, { clientX: 300, clientY: 0 });
+    fireEvent.mouseUp(window);
+    const [first] = document.querySelectorAll(".split-child");
+    expect(first).toHaveStyle({ flex: "0.3 1 0" });
+  });
+
+  it("タブをドラッグして並べ替える", () => {
+    render(<App />);
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    const [first, second] = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.parentElement as HTMLElement);
+    fireEvent.dragStart(second);
+    fireEvent.drop(first);
+    // 動かしたタブ (選んでいる方) が先頭になる
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("キーで、タブを動かす", () => {
+    render(<App />);
+    ctrlShift("KeyT");
+    ctrlShift("PageUp");
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
 });

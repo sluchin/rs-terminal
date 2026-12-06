@@ -4,6 +4,7 @@ import {
   layoutReducer,
   leaves,
   removeLeaf,
+  setRatioAt,
   shortcutAction,
   splitLeaf,
   type LayoutState,
@@ -17,6 +18,7 @@ describe("木の操作", () => {
     expect(splitLeaf(leaf(2), 2, "row", 9)).toEqual({
       kind: "split",
       direction: "row",
+      ratio: 0.5,
       first: leaf(2),
       second: leaf(9),
     });
@@ -46,6 +48,33 @@ describe("木の操作", () => {
   it("removeLeaf は、残る枝の形を保つ", () => {
     const tree = splitLeaf(splitLeaf(leaf(2), 2, "row", 3), 3, "column", 4);
     expect(leaves(removeLeaf(tree, 2) as PaneNode)).toEqual([3, 4]);
+  });
+});
+
+describe("setRatioAt", () => {
+  const tree = splitLeaf(splitLeaf(leaf(2), 2, "row", 3), 3, "column", 4);
+
+  it("道筋が空なら、根の枝の割合を変える", () => {
+    expect(setRatioAt(tree, [], 0.3)).toMatchObject({ ratio: 0.3 });
+  });
+
+  it("道筋をたどって、入れ子の枝の割合を変える", () => {
+    const result = setRatioAt(tree, [1], 0.7) as Extract<
+      PaneNode,
+      { kind: "split" }
+    >;
+    expect(result.ratio).toBe(0.5);
+    expect(result.second).toMatchObject({ ratio: 0.7 });
+    const first = setRatioAt(tree, [0], 0.2) as Extract<
+      PaneNode,
+      { kind: "split" }
+    >;
+    expect(first.first).toEqual(leaf(2));
+  });
+
+  it("葉に着く道筋なら、変えない", () => {
+    expect(setRatioAt(leaf(2), [], 0.3)).toEqual(leaf(2));
+    expect(setRatioAt(tree, [0, 0], 0.3)).toEqual(tree);
   });
 });
 
@@ -84,6 +113,81 @@ describe("layoutReducer", () => {
     expect(state.activeTabId).toBe(ids[0]);
     state = layoutReducer(state, { type: "cycleTab", delta: -1 });
     expect(state.activeTabId).toBe(ids[2]);
+  });
+
+  it("moveTab は、タブを別の位置へ動かす", () => {
+    let state = layoutReducer(initial, { type: "newTab" });
+    state = layoutReducer(state, { type: "newTab" });
+    const [a, b, c] = state.tabs.map((t) => t.id);
+    state = layoutReducer(state, { type: "moveTab", tabId: c, toIndex: 0 });
+    expect(state.tabs.map((t) => t.id)).toEqual([c, a, b]);
+    state = layoutReducer(state, { type: "moveTab", tabId: c, toIndex: 99 });
+    expect(state.tabs.map((t) => t.id)).toEqual([a, b, c]);
+  });
+
+  it("moveTab は、位置が変わらないか、無いタブなら、変えない", () => {
+    const state = layoutReducer(initial, { type: "newTab" });
+    const [a] = state.tabs.map((t) => t.id);
+    expect(
+      layoutReducer(state, { type: "moveTab", tabId: a, toIndex: 0 }),
+    ).toBe(state);
+    expect(
+      layoutReducer(state, { type: "moveTab", tabId: 999, toIndex: 0 }),
+    ).toBe(state);
+  });
+
+  it("moveActiveTab は、選んでいるタブを隣へ動かす。端では、変えない", () => {
+    let state = layoutReducer(initial, { type: "newTab" });
+    const [a, b] = state.tabs.map((t) => t.id);
+    expect(state.activeTabId).toBe(b);
+    expect(layoutReducer(state, { type: "moveActiveTab", delta: 1 })).toBe(
+      state,
+    );
+    state = layoutReducer(state, { type: "moveActiveTab", delta: -1 });
+    expect(state.tabs.map((t) => t.id)).toEqual([b, a]);
+    expect(state.activeTabId).toBe(b);
+    expect(layoutReducer(state, { type: "moveActiveTab", delta: -1 })).toBe(
+      state,
+    );
+  });
+
+  it("resize は、枝の割合を変える。範囲に収める", () => {
+    const split = layoutReducer(initial, { type: "split", direction: "row" });
+    const tabId = split.tabs[0].id;
+    const ratioOf = (s: LayoutState) =>
+      (s.tabs[0].root as Extract<PaneNode, { kind: "split" }>).ratio;
+    let state = layoutReducer(split, {
+      type: "resize",
+      tabId,
+      path: [],
+      ratio: 0.3,
+    });
+    expect(ratioOf(state)).toBe(0.3);
+    state = layoutReducer(state, {
+      type: "resize",
+      tabId,
+      path: [],
+      ratio: -5,
+    });
+    expect(ratioOf(state)).toBe(0.1);
+    state = layoutReducer(state, { type: "resize", tabId, path: [], ratio: 5 });
+    expect(ratioOf(state)).toBe(0.9);
+  });
+
+  it("resize は、数でない割合なら、変えない。別のタブは変えない", () => {
+    let state = layoutReducer(initial, { type: "split", direction: "row" });
+    const tabId = state.tabs[0].id;
+    expect(
+      layoutReducer(state, { type: "resize", tabId, path: [], ratio: NaN }),
+    ).toBe(state);
+    state = layoutReducer(state, { type: "newTab" });
+    const after = layoutReducer(state, {
+      type: "resize",
+      tabId: state.tabs[1].id,
+      path: [],
+      ratio: 0.2,
+    });
+    expect(after.tabs[0]).toBe(state.tabs[0]);
   });
 
   it("split は、選んでいる画面を分けて、新しい画面を選ぶ", () => {
@@ -215,6 +319,12 @@ describe("shortcutAction", () => {
       type: "cycleTab",
       delta: -1,
     });
+  });
+
+  it("Ctrl+Shift+PageDown/PageUp", () => {
+    const m = { ctrlKey: true, shiftKey: true };
+    expect(key("PageDown", m)).toEqual({ type: "moveActiveTab", delta: 1 });
+    expect(key("PageUp", m)).toEqual({ type: "moveActiveTab", delta: -1 });
   });
 
   it("割り当てていないキーは null", () => {
