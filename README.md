@@ -127,6 +127,27 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 
 今後の予定は [TODO.md](TODO.md) を参照してください。
 
+## インストール
+
+[リリース](https://github.com/sluchin/rs-terminal/releases) から、OS に合うファイルをダウンロードします。
+
+| OS | ファイル |
+| :--- | :--- |
+| Linux | `.deb`、`.rpm`、`.AppImage` |
+| Windows | `_x64-setup.exe`、`.msi`、`_windows_x64_portable.zip` (インストール不要) |
+| macOS | `.dmg` (Apple シリコンと Intel の両方) |
+
+アプリは、署名と公証をしていません。そのため、初回の起動で、OS が警告を出します。次の手順で、起動できます。
+
+- Windows: 「WindowsによってPCが保護されました」と出たら、「詳細情報」を押して、「実行」を押します。
+- macOS: 「開発元を確認できません」と出たら、アプリを右クリックして、「開く」を選びます。それでも開けないときは、次のコマンドで、隔離の属性を外します。
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/rsterminal.app
+  ```
+
+- Linux: 警告は出ません。`.AppImage` は、実行権限を付けます (`chmod +x rsterminal_*.AppImage`)。
+
 ## クイックスタート (開発)
 
 詳細な環境構築手順は [docs/setup.md](docs/setup.md) を参照してください。
