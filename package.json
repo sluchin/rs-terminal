@@ -46,7 +46,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^16",
+    "globals": "^17",
     "jsdom": "^31.0.0",
     "markdownlint-cli2": "^0.24.1",
     "prettier": "^3.9.10",
