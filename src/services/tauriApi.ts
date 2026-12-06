@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { commands } from "@/bindings";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 /** 疑似端末の出力を知らせるイベントの名前 (バックエンドの `EVENT_OUTPUT`). */
@@ -12,8 +12,8 @@ const EVENT_EXIT = "pty-exit";
  * @param rows - 行数.
  * @param cols - 桁数.
  */
-export function startPty(rows: number, cols: number): Promise<void> {
-  return invoke("start_pty", { rows, cols });
+export async function startPty(rows: number, cols: number): Promise<void> {
+  await commands.startPty(rows, cols);
 }
 
 /**
@@ -21,8 +21,8 @@ export function startPty(rows: number, cols: number): Promise<void> {
  *
  * @param data - 書き込む文字列.
  */
-export function writePty(data: string): Promise<void> {
-  return invoke("write_pty", { data });
+export async function writePty(data: string): Promise<void> {
+  await commands.writePty(data);
 }
 
 /**
@@ -31,13 +31,13 @@ export function writePty(data: string): Promise<void> {
  * @param rows - 行数.
  * @param cols - 桁数.
  */
-export function resizePty(rows: number, cols: number): Promise<void> {
-  return invoke("resize_pty", { rows, cols });
+export async function resizePty(rows: number, cols: number): Promise<void> {
+  await commands.resizePty(rows, cols);
 }
 
 /** 疑似端末を終了する. */
-export function stopPty(): Promise<void> {
-  return invoke("stop_pty");
+export async function stopPty(): Promise<void> {
+  await commands.stopPty();
 }
 
 /**

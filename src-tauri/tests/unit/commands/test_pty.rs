@@ -40,18 +40,3 @@ fn test_start_write_resize_and_stop() {
     stop_pty(app.state());
     assert!(write_pty(app.state(), "x".to_string()).is_err());
 }
-
-/// `build.rs` の `COMMANDS` に書いたコマンドが, すべて `capabilities/default.json` で許可されている.
-#[test]
-fn test_capabilities_allow_every_command() {
-    let build_rs = include_str!("../../../build.rs");
-    let capabilities = include_str!("../../../capabilities/default.json");
-    let start = build_rs.find("const COMMANDS").expect("COMMANDS");
-    let list = &build_rs[start..build_rs[start..].find("];").expect("]") + start];
-    let names: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
-    assert!(!names.is_empty());
-    for name in names {
-        let permission = format!("\"allow-{}\"", name.replace('_', "-"));
-        assert!(capabilities.contains(&permission), "{permission} が無い");
-    }
-}

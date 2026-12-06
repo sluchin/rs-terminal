@@ -8,6 +8,25 @@ pub mod commands;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
 
+/// フロントエンドと通信する IPC コマンドの Specta ビルダーを構築します.
+///
+/// フロントエンドの型 (`src/bindings.ts`) は, このビルダーから作ります (`npm run bindings:generate`).
+///
+/// # Returns
+///
+/// 登録済みの全 IPC コマンドを含む [`tauri_specta::Builder`].
+pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
+        // 失敗したコマンドは, エラー (文字列) で Promise を reject する
+        .error_handling(tauri_specta::ErrorHandlingMode::Throw)
+        .commands(tauri_specta::collect_commands![
+            commands::pty::start_pty::<tauri::Wry>,
+            commands::pty::write_pty,
+            commands::pty::resize_pty,
+            commands::pty::stop_pty,
+        ])
+}
+
 /// アプリケーションを起動して, イベントループを実行します.
 ///
 /// ログレベルは環境変数 `RUST_LOG` で変更できます (既定は, デバッグ版はデバッグ以上, リリース版は情報以上).
@@ -26,14 +45,14 @@ pub fn run() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_level))
         .init();
     log::info!("起動: rsterminal {}", env!("CARGO_PKG_VERSION"));
+    let specta = specta_builder();
     tauri::Builder::default()
         .manage(pty::PtyState::default())
-        .invoke_handler(tauri::generate_handler![
-            commands::pty::start_pty,
-            commands::pty::write_pty,
-            commands::pty::resize_pty,
-            commands::pty::stop_pty,
-        ])
+        .invoke_handler(specta.invoke_handler())
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/test_lib.rs"]
+mod tests;

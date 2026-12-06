@@ -24,6 +24,7 @@ pub const EVENT_EXIT: &str = "pty-exit";
 ///
 /// 成功した場合は [`Ok`]. 起動に失敗した場合は, 理由の文字列.
 #[tauri::command]
+#[specta::specta]
 pub fn start_pty<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, PtyState>,
@@ -59,6 +60,7 @@ pub fn start_pty<R: Runtime>(
 ///
 /// 成功した場合は [`Ok`]. 疑似端末が無いか, 書き込みに失敗した場合は, 理由の文字列.
 #[tauri::command]
+#[specta::specta]
 pub fn write_pty(state: State<'_, PtyState>, data: String) -> Result<(), String> {
     state.write(&data)
 }
@@ -75,6 +77,7 @@ pub fn write_pty(state: State<'_, PtyState>, data: String) -> Result<(), String>
 ///
 /// 成功した場合は [`Ok`]. 疑似端末が無いか, 失敗した場合は, 理由の文字列.
 #[tauri::command]
+#[specta::specta]
 pub fn resize_pty(state: State<'_, PtyState>, rows: u16, cols: u16) -> Result<(), String> {
     state.resize(rows, cols)
 }
@@ -85,6 +88,7 @@ pub fn resize_pty(state: State<'_, PtyState>, rows: u16, cols: u16) -> Result<()
 ///
 /// * `state` - 疑似端末の状態.
 #[tauri::command]
+#[specta::specta]
 pub fn stop_pty(state: State<'_, PtyState>) {
     state.stop();
 }

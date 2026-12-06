@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "bindings:generate": "cd src-tauri && UPDATE_BINDINGS=1 cargo test --lib tests::test_specta_builder_bindings_up_to_date",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "lint": "eslint src tests",

@@ -13,14 +13,15 @@ rsterminal は、Tauri v2 (バックエンド: Rust、フロントエンド: Rea
 
 ## プロジェクト構成
 
-- `src/`: フロントエンド。`components/TerminalView.tsx` が xterm.js を表示して、疑似端末とつなぐ。`services/tauriApi.ts` が IPC を呼ぶ。
+- `src/`: フロントエンド。`components/TerminalView.tsx` が xterm.js を表示して、疑似端末とつなぐ。`services/tauriApi.ts` が IPC を呼ぶ。`bindings.ts` は tauri-specta が Rust の型から作る (手で編集しない)。
 - `tests/`: フロントエンドのテスト。`src/` と同じ構成で置く (`src/App.tsx` のテストは `tests/App.test.tsx`)。
 - `src-tauri/`: バックエンド。`src/pty.rs` (疑似端末。Tauri に依存しない)、`src/commands/pty.rs` (IPC コマンド)、`tests/unit/` (単体テスト。`src/` と同じ構成。対象のソースの末尾で `#[path]` の子モジュールとして組み込み、`use super::*;` を使う)、`build.rs` の `COMMANDS` と `capabilities/default.json` (権限)。
+- `.github/workflows/`: `ci.yml` (検査、カバレッジ、ドキュメントの公開)、`release.yml` (タグでリリース)、`debug-build.yml` (手動のデバッグ版)。
 - `TODO.md`: ロードマップ。`docs/setup.md`: 開発者向けの文書。
 
 ## コードの規約
 
-- フロントエンドとバックエンドは、Tauri の IPC (`invoke` とコマンド、イベント) だけで結ぶ。コマンドを足したら、`lib.rs` の `generate_handler!`、`build.rs` の `COMMANDS`、`capabilities/default.json`、`src/services/tauriApi.ts`、両方のテストを、まとめて直す。
+- フロントエンドとバックエンドは、Tauri の IPC (`invoke` とコマンド、イベント) だけで結ぶ。コマンドを足したら、`#[tauri::command]` の後に `#[specta::specta]` を付け、`lib.rs` の `specta_builder` の `collect_commands!` に登録して、`npm run bindings:generate` で `src/bindings.ts` を作り直す。さらに `build.rs` の `COMMANDS`、`capabilities/default.json`、`src/services/tauriApi.ts`、両方のテストを、まとめて直す (`bindings.ts` が合っていないと `cargo test` が失敗する)。
 - ロジックは、Tauri のランタイムに依存しない関数として書き、`cargo test` で検証する。テストできない起動の部分だけを `#[cfg(not(tarpaulin_include))]` でカバレッジから除外して、理由をコメントに書く。
 - Rust の公開する関数と構造体には、`///` のドキュメントコメントを付ける (引数は `# Arguments`、戻り値は `# Returns`、パニックしうるときは `# Panics`)。TypeScript の公開するものには、TSDoc を付ける。コメントは日本語で、文末は「.」。
 - Rust の実行時のコード (`src`) で、`unwrap()` と `expect()` を避ける。IPC コマンドの失敗は、`Result<T, String>` で返す。

@@ -1,3 +1,4 @@
+src/bindings.ts
 dist
 coverage
 docs

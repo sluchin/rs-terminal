@@ -35,6 +35,7 @@ npm run tauri:dev
 | `npm run tauri:dev` | 開発サーバーを起動して、アプリを開く |
 | `npm run tauri:build` | 配布用のパッケージを作る |
 | `npm run build` | フロントエンドをビルドする (`dist/`) |
+| `npm run bindings:generate` | Rust のコマンドから、フロントエンドの型 `src/bindings.ts` を作り直す |
 | `npm run test` | フロントエンドのテスト (Vitest) |
 | `npm run test:rust` | バックエンドのテスト (`cargo test`) |
 | `npm run test:all` | 両方のテスト |
@@ -51,6 +52,7 @@ npm run tauri:dev
 ```text
 rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
+│   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
 │   ├── components/           TerminalView.tsx (xterm.js の表示)
 │   └── services/             tauriApi.ts (IPC の呼び出し)
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)
@@ -77,9 +79,17 @@ rs-terminal/
 | `pty-output` | 疑似端末の出力 (文字列) |
 | `pty-exit` | 疑似端末の中のプロセスの終了 |
 
-新しいコマンドを足すときは、`#[tauri::command]` を付けて `src-tauri/src/lib.rs` の `generate_handler!` に登録し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。足し忘れると、`cargo test` の `test_capabilities_allow_every_command` が失敗します。
+新しいコマンドを足すときは、`#[tauri::command]` の後に `#[specta::specta]` を付けて、`src-tauri/src/lib.rs` の `specta_builder` の `collect_commands!` に登録します。そのあと `npm run bindings:generate` で `src/bindings.ts` を作り直し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。作り直しや足し忘れがあると、`cargo test` の `test_specta_builder_bindings_up_to_date` か `test_capabilities_allow_every_command` が失敗します。
 
 ## ログ
 
 - バックエンドは環境変数 `RUST_LOG` でレベルを変えられます (既定は、デバッグ版がデバッグ以上、リリース版が情報以上)。
 - フロントエンドは loglevel を使い、デバッグ版 (`npm run tauri:dev`) はデバッグ以上、リリース版は情報以上を出します。
+
+## GitHub Actions
+
+| ワークフロー | 内容 |
+| :--- | :--- |
+| `ci.yml` | `main` への push と、すべての PR で実行する。`check` (整形、静的解析、テスト)、`coverage` (100% でなければ失敗)、`deploy-docs` (TypeDoc と `cargo doc` を GitHub Pages に公開) |
+| `release.yml` | `v*` のタグの push で、3 OS 向けにビルドして、GitHub Releases にドラフトを作る。手動でも実行できる (成果物は Artifacts) |
+| `debug-build.yml` | 手動で実行する。選んだ OS 向けのデバッグ版 (`tauri build --debug`) を作って、Artifacts に置く (14 日で消える) |
