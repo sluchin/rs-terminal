@@ -77,13 +77,22 @@ export default function TerminalView({
     canCopy: boolean;
   } | null>(null);
   const onExitRef = useRef(onExit);
+  // 端末を作るときの設定. 作ったあとの変更は, 下の別の effect で反映する (シェルは作り直さない).
+  const configRef = useRef(config);
+  // 大きさに合わせて、端末と疑似端末の行数と桁数を直す.
+  const refitRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onExitRef.current = onExit;
   }, [onExit]);
 
   useEffect(() => {
+    configRef.current = config;
+  }, [config]);
+
+  useEffect(() => {
     const container = containerRef.current as HTMLDivElement;
+    const config = configRef.current;
     const terminal = new Terminal({
       fontFamily: config.fontFamily,
       fontSize: config.fontSize,
@@ -144,12 +153,14 @@ export default function TerminalView({
         terminal.write(`\r\n[起動に失敗しました: ${String(e)}]\r\n`);
       });
 
-    const observer = new ResizeObserver(() => {
+    const refit = (): void => {
       fit.fit();
       resizePty(id, terminal.rows, terminal.cols).catch((e) =>
         log.debug("resize_pty failed", e),
       );
-    });
+    };
+    refitRef.current = refit;
+    const observer = new ResizeObserver(refit);
     observer.observe(container);
 
     return () => {
@@ -164,7 +175,26 @@ export default function TerminalView({
       stopPty(id).catch((e) => log.debug("stop_pty failed", e));
       terminal.dispose();
     };
-  }, [id, config, registry]);
+  }, [id, registry]);
+
+  // 表示の設定を直したら、動いているシェルはそのままで、見た目だけ変える.
+  useEffect(() => {
+    const terminal = terminalRef.current as Terminal;
+    terminal.options.fontFamily = config.fontFamily;
+    terminal.options.fontSize = config.fontSize;
+    terminal.options.scrollback = config.scrollback;
+    terminal.options.theme = {
+      background: config.background,
+      foreground: config.foreground,
+    };
+    (refitRef.current as () => void)();
+  }, [
+    config.fontFamily,
+    config.fontSize,
+    config.scrollback,
+    config.background,
+    config.foreground,
+  ]);
 
   useEffect(() => {
     if (active) terminalRef.current?.focus();

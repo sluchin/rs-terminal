@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const terminal = {
     rows: 24,
+    options: {} as Record<string, unknown>,
     cols: 80,
     loadAddon: vi.fn(),
     open: vi.fn(),
@@ -184,6 +185,38 @@ describe("TerminalView", () => {
     await act(async () => {});
     exitHandler();
     expect(onExit).toHaveBeenCalledOnce();
+  });
+
+  it("表示の設定が変わったら、端末は作り直さず、見た目と大きさだけ変える", async () => {
+    const { rerender } = render(
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
+    );
+    await act(async () => {});
+    vi.clearAllMocks();
+    const next: Config = {
+      ...config,
+      fontFamily: "Next Mono",
+      fontSize: 22,
+      scrollback: 777,
+      background: "#000000",
+      foreground: "#ffffff",
+    };
+    rerender(
+      <ConfigContext.Provider value={next}>
+        <TerminalView id={3} active={false} onExit={onExit} />
+      </ConfigContext.Provider>,
+    );
+    expect(Terminal).not.toHaveBeenCalled();
+    expect(mocks.api.stopPty).not.toHaveBeenCalled();
+    expect(mocks.api.startPty).not.toHaveBeenCalled();
+    expect(mocks.terminal.options).toMatchObject({
+      fontFamily: "Next Mono",
+      fontSize: 22,
+      scrollback: 777,
+      theme: { background: "#000000", foreground: "#ffffff" },
+    });
+    expect(mocks.fit).toHaveBeenCalled();
+    expect(mocks.api.resizePty).toHaveBeenCalledWith(3, 24, 80);
   });
 
   it("onExit が変わっても、新しい方を呼ぶ", async () => {

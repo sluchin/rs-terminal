@@ -127,6 +127,88 @@ describe("App", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  describe("ウィンドウに戻ったときの、設定の読み直し", () => {
+    const focusWith = async (
+      next: Partial<Config>,
+      error: string | null = null,
+    ) => {
+      vi.mocked(loadConfig).mockResolvedValue({
+        config: { ...config, keybindings: DEFAULT_KEYBINDINGS, ...next },
+        error,
+      });
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+    };
+
+    it("設定が変わっていたら、反映する", async () => {
+      await renderApp();
+      await focusWith({ background: "#000000" });
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#000000",
+      });
+    });
+
+    it("最初の読み込みが終わる前に戻ったら、その結果を使う", async () => {
+      vi.mocked(loadConfig).mockReturnValue(new Promise(() => {}));
+      render(<App />);
+      await focusWith({ background: "#123456" });
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#123456",
+      });
+    });
+
+    it("変わっていなければ、何も変えない", async () => {
+      await renderApp();
+      const before = terms().length;
+      await focusWith({});
+      expect(terms()).toHaveLength(before);
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#181a20",
+      });
+    });
+
+    it("読めなかったときは、使っていた設定のまま、理由を表示する", async () => {
+      await renderApp();
+      await focusWith(
+        { background: "#000000" },
+        "設定ファイルの書式が正しくない",
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "設定ファイルの書式が正しくない",
+      );
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#181a20",
+      });
+    });
+
+    it("閉じた理由と違う理由なら、また表示する", async () => {
+      await renderApp("理由 1");
+      fireEvent.click(screen.getByText("閉じる"));
+      await focusWith({}, "理由 2");
+      expect(screen.getByRole("alert")).toHaveTextContent("理由 2");
+    });
+
+    it("読み直しに失敗しても、画面はそのまま", async () => {
+      await renderApp();
+      vi.mocked(loadConfig).mockRejectedValue("boom");
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(terms()).toHaveLength(1);
+    });
+
+    it("消えたあとは、フォーカスで読み直さない", async () => {
+      vi.mocked(loadConfig).mockResolvedValue({ config, error: null });
+      const { unmount } = render(<App />);
+      await act(async () => {});
+      unmount();
+      vi.mocked(loadConfig).mockClear();
+      window.dispatchEvent(new Event("focus"));
+      expect(loadConfig).not.toHaveBeenCalled();
+    });
+  });
+
   it("読めたら、理由は表示しない", async () => {
     await renderApp();
     expect(screen.queryByRole("alert")).toBeNull();

@@ -31,7 +31,8 @@ export default function App(): ReactElement | null {
   );
   const [loaded, setLoaded] = useState<ConfigResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  // 閉じたメッセージ. 別のメッセージになったら、また表示する.
+  const [dismissed, setDismissed] = useState<string | null>(null);
   // 端末が登録する, 画面ごとの処理 (コピー, 貼り付け, 検索). 作り直さない.
   const [registry] = useState<PaneRegistry>(() => new Map());
 
@@ -42,6 +43,27 @@ export default function App(): ReactElement | null {
         log.error("load_config failed", e);
         setFailure(String(e));
       });
+  }, []);
+
+  // 設定ファイルを直したあと、ウィンドウに戻ったときに、読み直して反映する.
+  useEffect(() => {
+    const reload = (): void => {
+      loadConfig()
+        .then((next) =>
+          setLoaded((prev) => {
+            if (prev === null) return next;
+            // 読めなかったときは、使っていた設定のまま、理由だけ知らせる
+            if (next.error !== null) {
+              return { config: prev.config, error: next.error };
+            }
+            // 変わっていなければ、作り直さない
+            return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+          }),
+        )
+        .catch((e) => log.error("load_config failed", e));
+    };
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
   }, []);
 
   const keymap = useMemo(
@@ -85,19 +107,20 @@ export default function App(): ReactElement | null {
     ...(loaded.error === null ? [] : [loaded.error]),
     ...keymap.errors,
   ];
+  const messageKey = messages.join("\n");
 
   return (
     <ConfigContext.Provider value={loaded.config}>
       <PaneRegistryContext.Provider value={registry}>
         <main className="app" style={{ background: loaded.config.background }}>
-          {messages.length > 0 && !dismissed && (
+          {messages.length > 0 && dismissed !== messageKey && (
             <div role="alert" className="config-error">
               <div>
                 {messages.map((message) => (
                   <div key={message}>{message}</div>
                 ))}
               </div>
-              <button onClick={() => setDismissed(true)}>閉じる</button>
+              <button onClick={() => setDismissed(messageKey)}>閉じる</button>
             </div>
           )}
           <TabBar
