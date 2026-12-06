@@ -1,22 +1,38 @@
-import { useEffect, useReducer, type ReactElement } from "react";
+import { useEffect, useReducer, useState, type ReactElement } from "react";
+import log from "loglevel";
 import PaneTree from "@/components/PaneTree";
 import TabBar from "@/components/TabBar";
+import { ConfigContext } from "@/configContext";
 import { createLayoutState, layoutReducer, shortcutAction } from "@/layout";
+import { loadConfig, type ConfigResult } from "@/services/tauriApi";
 
 /**
  * アプリケーションのルートコンポーネント.
  *
- * タブの一覧と, タブごとに分割した端末を表示する. 見えていないタブの端末も, 消さずに残す.
- * キーの割り当ては {@link shortcutAction} を参照.
+ * 設定を読み込んでから, タブの一覧と, タブごとに分割した端末を表示する.
+ * 見えていないタブの端末も, 消さずに残す. キーの割り当ては {@link shortcutAction} を参照.
+ * 設定ファイルを読めなかったときは, 既定の設定で動き, 理由を上に表示する.
  *
  * @returns 画面全体.
  */
-export default function App(): ReactElement {
+export default function App(): ReactElement | null {
   const [state, dispatch] = useReducer(
     layoutReducer,
     undefined,
     createLayoutState,
   );
+  const [loaded, setLoaded] = useState<ConfigResult | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    loadConfig()
+      .then(setLoaded)
+      .catch((e) => {
+        log.error("load_config failed", e);
+        setFailure(String(e));
+      });
+  }, []);
 
   useEffect(() => {
     // 端末 (xterm.js) より先に受け取り, 割り当てたキーは端末へ渡さない.
@@ -32,40 +48,61 @@ export default function App(): ReactElement {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
+  if (failure !== null) {
+    return (
+      <main className="app">
+        <div role="alert" className="config-error">
+          {`設定を読み込めない: ${failure}`}
+        </div>
+      </main>
+    );
+  }
+  if (loaded === null) return null;
+
   return (
-    <main className="app">
-      <TabBar
-        tabIds={state.tabs.map((tab) => tab.id)}
-        activeId={state.activeTabId}
-        onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
-        onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
-        onNew={() => dispatch({ type: "newTab" })}
-        onMove={(tabId, toIndex) =>
-          dispatch({ type: "moveTab", tabId, toIndex })
-        }
-      />
-      <div className="tab-panels">
-        {state.tabs.map((tab) => (
-          <div
-            key={tab.id}
-            className={
-              tab.id === state.activeTabId
-                ? "tab-panel tab-panel-active"
-                : "tab-panel"
-            }
-          >
-            <PaneTree
-              node={tab.root}
-              activePane={tab.id === state.activeTabId ? tab.activePane : null}
-              onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
-              onExit={(paneId) => dispatch({ type: "closePane", paneId })}
-              onResize={(path, ratio) =>
-                dispatch({ type: "resize", tabId: tab.id, path, ratio })
-              }
-            />
+    <ConfigContext.Provider value={loaded.config}>
+      <main className="app" style={{ background: loaded.config.background }}>
+        {loaded.error !== null && !dismissed && (
+          <div role="alert" className="config-error">
+            <span>{loaded.error}</span>
+            <button onClick={() => setDismissed(true)}>閉じる</button>
           </div>
-        ))}
-      </div>
-    </main>
+        )}
+        <TabBar
+          tabIds={state.tabs.map((tab) => tab.id)}
+          activeId={state.activeTabId}
+          onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
+          onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
+          onNew={() => dispatch({ type: "newTab" })}
+          onMove={(tabId, toIndex) =>
+            dispatch({ type: "moveTab", tabId, toIndex })
+          }
+        />
+        <div className="tab-panels">
+          {state.tabs.map((tab) => (
+            <div
+              key={tab.id}
+              className={
+                tab.id === state.activeTabId
+                  ? "tab-panel tab-panel-active"
+                  : "tab-panel"
+              }
+            >
+              <PaneTree
+                node={tab.root}
+                activePane={
+                  tab.id === state.activeTabId ? tab.activePane : null
+                }
+                onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
+                onExit={(paneId) => dispatch({ type: "closePane", paneId })}
+                onResize={(path, ratio) =>
+                  dispatch({ type: "resize", tabId: tab.id, path, ratio })
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </main>
+    </ConfigContext.Provider>
   );
 }

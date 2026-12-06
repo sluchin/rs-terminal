@@ -3,6 +3,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State};
 
+use crate::config::{load_from, resolve_cwd, ConfigPath};
 use crate::pty::{default_shell, PtySession, PtyState};
 
 /// 疑似端末の出力を, フロントエンドに知らせるイベントの名前. ペイロードは [`PtyOutput`].
@@ -34,6 +35,7 @@ pub struct PtyExit {
 ///
 /// * `app` - アプリケーションのハンドル (イベントの送信に使う).
 /// * `state` - 疑似端末の状態.
+/// * `config_path` - 設定ファイルの場所. シェルと引数と作業ディレクトリを, ここから読む.
 /// * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 /// * `rows` - 行数.
 /// * `cols` - 桁数.
@@ -46,14 +48,24 @@ pub struct PtyExit {
 pub fn start_pty<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, PtyState>,
+    config_path: State<'_, ConfigPath>,
     id: u32,
     rows: u16,
     cols: u16,
 ) -> Result<(), String> {
+    // 起動のたびに読む (設定を直したあとに開く, 新しいタブと画面に反映する). 読めないときの知らせは, 起動のときに出している.
+    let config = load_from(config_path.0.as_deref()).config;
+    let program = config.shell.clone().unwrap_or_else(default_shell);
+    let args: Vec<&str> = config.shell_args.iter().map(String::as_str).collect();
+    let cwd = resolve_cwd(
+        config.cwd.as_deref(),
+        std::env::var_os("HOME").map(std::path::PathBuf::from),
+    );
     let output_app = app.clone();
     let session = PtySession::spawn(
-        &default_shell(),
-        &[],
+        &program,
+        &args,
+        cwd.as_deref(),
         rows,
         cols,
         move |text| {

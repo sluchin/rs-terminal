@@ -2669,6 +2669,7 @@ dependencies = [
 name = "rsterminal"
 version = "0.1.0"
 dependencies = [
+ "dirs",
  "env_logger",
  "log",
  "portable-pty",

@@ -1,7 +1,9 @@
-import { useEffect, useRef, type ReactElement } from "react";
+import { useContext, useEffect, useRef, type ReactElement } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import log from "loglevel";
+import { ConfigContext } from "@/configContext";
+import type { Config } from "@/services/tauriApi";
 import {
   onPtyExit,
   onPtyOutput,
@@ -11,11 +13,6 @@ import {
   writePty,
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
-
-/** 端末の文字の大きさ (px). */
-const FONT_SIZE = 14;
-/** 端末の色. */
-const THEME = { background: "#181a20", foreground: "#e6e6e6" };
 
 /** {@link TerminalView} の引数. */
 export interface TerminalViewProps {
@@ -30,6 +27,7 @@ export interface TerminalViewProps {
 /**
  * 端末 (xterm.js) を表示して, バックエンドの疑似端末とつなぐコンポーネント.
  *
+ * 文字のフォントと大きさ、配色は、設定 ({@link ConfigContext}) に従う.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
  * 表示の大きさが変わったら, 端末と疑似端末の大きさを合わせる.
  * 消えるときに, 疑似端末を終了する.
@@ -42,6 +40,8 @@ export default function TerminalView({
   active,
   onExit,
 }: TerminalViewProps): ReactElement {
+  // 設定を読み込んだあとにだけ表示する (App が保証する)
+  const config = useContext(ConfigContext) as Config;
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const onExitRef = useRef(onExit);
@@ -53,8 +53,9 @@ export default function TerminalView({
   useEffect(() => {
     const container = containerRef.current as HTMLDivElement;
     const terminal = new Terminal({
-      fontSize: FONT_SIZE,
-      theme: THEME,
+      fontFamily: config.fontFamily,
+      fontSize: config.fontSize,
+      theme: { background: config.background, foreground: config.foreground },
       cursorBlink: true,
     });
     const fit = new FitAddon();
@@ -109,7 +110,7 @@ export default function TerminalView({
       stopPty(id).catch((e) => log.debug("stop_pty failed", e));
       terminal.dispose();
     };
-  }, [id]);
+  }, [id, config]);
 
   useEffect(() => {
     if (active) terminalRef.current?.focus();

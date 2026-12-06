@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::path::Path;
 use std::sync::Mutex;
 use std::thread;
 
@@ -102,6 +103,7 @@ impl PtySession {
     ///
     /// * `program` - 起動するプログラム.
     /// * `args` - プログラムの引数.
+    /// * `cwd` - プログラムを起動するディレクトリ. [`None`] なら, 引き継ぐ.
     /// * `rows` - 行数.
     /// * `cols` - 桁数.
     /// * `on_output` - 出力を受け取る関数.
@@ -113,6 +115,7 @@ impl PtySession {
     pub fn spawn<O, E>(
         program: &str,
         args: &[&str],
+        cwd: Option<&Path>,
         rows: u16,
         cols: u16,
         on_output: O,
@@ -133,8 +136,8 @@ impl PtySession {
         let mut command = CommandBuilder::new(program);
         command.args(args);
         command.env("TERM", "xterm-256color");
-        if let Some(home) = std::env::var_os("HOME") {
-            command.cwd(home);
+        if let Some(cwd) = cwd {
+            command.cwd(cwd);
         }
         let child = pair
             .slave

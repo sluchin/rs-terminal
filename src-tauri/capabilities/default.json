@@ -10,6 +10,7 @@
     "allow-start-pty",
     "allow-write-pty",
     "allow-resize-pty",
-    "allow-stop-pty"
+    "allow-stop-pty",
+    "allow-load-config"
   ]
 }

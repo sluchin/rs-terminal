@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/TerminalView", () => ({
@@ -15,52 +15,107 @@ vi.mock("@/components/TerminalView", () => ({
   ),
 }));
 
+vi.mock("@/services/tauriApi", () => ({ loadConfig: vi.fn() }));
+
 import App from "@/App";
+import { loadConfig, type Config } from "@/services/tauriApi";
+
+const config: Config = {
+  fontFamily: "monospace",
+  fontSize: 14,
+  background: "#181a20",
+  foreground: "#e6e6e6",
+  shell: null,
+  shellArgs: [],
+  cwd: null,
+};
+
+/** 設定を読み込ませて、画面を表示する. */
+async function renderApp(error: string | null = null): Promise<void> {
+  vi.mocked(loadConfig).mockResolvedValue({ config, error });
+  render(<App />);
+  await act(async () => {});
+}
 
 const terms = () => screen.getAllByTestId(/^term-/);
 const ctrlShift = (code: string) =>
   fireEvent.keyDown(window, { code, ctrlKey: true, shiftKey: true });
 
 describe("App", () => {
-  it("最初は、タブが 1 つで、端末が 1 つ", () => {
+  it("設定を読み込むまでは、何も表示しない", () => {
+    vi.mocked(loadConfig).mockReturnValue(new Promise(() => {}));
+    const { container } = render(<App />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("読み込んだ背景の色を、画面に使う", async () => {
+    await renderApp();
+    expect(document.querySelector(".app")).toHaveStyle({
+      background: "#181a20",
+    });
+  });
+
+  it("設定を読めなかった理由を表示して、閉じられる", async () => {
+    await renderApp("設定ファイルの書式が正しくない");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "設定ファイルの書式が正しくない",
+    );
+    fireEvent.click(screen.getByText("閉じる"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("読めたら、理由は表示しない", async () => {
+    await renderApp();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("設定の読み込みが失敗したら、その旨を表示する", async () => {
+    vi.mocked(loadConfig).mockRejectedValue("boom");
     render(<App />);
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("最初は、タブが 1 つで、端末が 1 つ", async () => {
+    await renderApp();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
     expect(terms()).toHaveLength(1);
   });
 
-  it("+ で、タブを足す。見えていないタブの端末も残す", () => {
-    render(<App />);
+  it("+ で、タブを足す。見えていないタブの端末も残す", async () => {
+    await renderApp();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
     expect(screen.getAllByRole("tab")).toHaveLength(2);
     expect(terms()).toHaveLength(2);
     expect(document.querySelectorAll(".tab-panel-active")).toHaveLength(1);
   });
 
-  it("タブを選ぶと、そのタブが見える", () => {
-    render(<App />);
+  it("タブを選ぶと、そのタブが見える", async () => {
+    await renderApp();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
     fireEvent.click(screen.getByText("端末 1"));
     const panels = document.querySelectorAll(".tab-panel");
     expect(panels[0]).toHaveClass("tab-panel-active");
   });
 
-  it("× で、タブを閉じる", () => {
-    render(<App />);
+  it("× で、タブを閉じる", async () => {
+    await renderApp();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
     fireEvent.click(screen.getByLabelText("端末 1 を閉じる"));
     expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
 
-  it("端末が終了したら、その画面を閉じる", () => {
-    render(<App />);
+  it("端末が終了したら、その画面を閉じる", async () => {
+    await renderApp();
     ctrlShift("KeyE");
     expect(terms()).toHaveLength(2);
     fireEvent.click(terms()[1]);
     expect(terms()).toHaveLength(1);
   });
 
-  it("画面を押すと、その画面を選ぶ", () => {
-    render(<App />);
+  it("画面を押すと、その画面を選ぶ", async () => {
+    await renderApp();
     ctrlShift("KeyE");
     const before = terms();
     expect(before[1]).toHaveAttribute("data-active", "true");
@@ -68,8 +123,8 @@ describe("App", () => {
     expect(terms()[0]).toHaveAttribute("data-active", "true");
   });
 
-  it("キーで、タブと分割を操作する", () => {
-    render(<App />);
+  it("キーで、タブと分割を操作する", async () => {
+    await renderApp();
     ctrlShift("KeyT");
     expect(screen.getAllByRole("tab")).toHaveLength(2);
     ctrlShift("KeyO");
@@ -82,8 +137,8 @@ describe("App", () => {
     );
   });
 
-  it("割り当てたキーは、端末へ渡さない", () => {
-    render(<App />);
+  it("割り当てたキーは、端末へ渡さない", async () => {
+    await renderApp();
     const event = new KeyboardEvent("keydown", {
       code: "KeyT",
       ctrlKey: true,
@@ -94,8 +149,8 @@ describe("App", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("割り当てていないキーは、何もしない", () => {
-    render(<App />);
+  it("割り当てていないキーは、何もしない", async () => {
+    await renderApp();
     const event = new KeyboardEvent("keydown", {
       code: "KeyA",
       cancelable: true,
@@ -105,8 +160,8 @@ describe("App", () => {
     expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
 
-  it("境界をドラッグすると、割合が変わる", () => {
-    render(<App />);
+  it("境界をドラッグすると、割合が変わる", async () => {
+    await renderApp();
     ctrlShift("KeyE");
     const split = document.querySelector(".split") as HTMLElement;
     vi.spyOn(split, "getBoundingClientRect").mockReturnValue({
@@ -122,8 +177,8 @@ describe("App", () => {
     expect(first).toHaveStyle({ flex: "0.3 1 0" });
   });
 
-  it("タブをドラッグして並べ替える", () => {
-    render(<App />);
+  it("タブをドラッグして並べ替える", async () => {
+    await renderApp();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
     const [first, second] = screen
       .getAllByRole("tab")
@@ -137,8 +192,8 @@ describe("App", () => {
     );
   });
 
-  it("キーで、タブを動かす", () => {
-    render(<App />);
+  it("キーで、タブを動かす", async () => {
+    await renderApp();
     ctrlShift("KeyT");
     ctrlShift("PageUp");
     expect(screen.getAllByRole("tab")[0]).toHaveAttribute(

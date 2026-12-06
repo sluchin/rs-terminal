@@ -53,11 +53,13 @@ npm run tauri:dev
 rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
 │   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
+│   ├── configContext.ts      読み込んだ設定を、端末へ渡す
 │   ├── layout.ts             タブと分割の状態 (reducer、分割の割合、タブの並べ替え) と、キーの割り当て
 │   ├── components/           TerminalView.tsx (xterm.js の表示)、PaneTree.tsx (分割した画面)、TabBar.tsx (タブ)
 │   └── services/             tauriApi.ts (IPC の呼び出し)
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)
 ├── src-tauri/                バックエンド (Rust)
+│   ├── src/config.rs         設定ファイルの読み込み
 │   ├── src/pty.rs            疑似端末の起動、入出力、大きさの変更
 │   ├── src/commands/         IPC コマンド
 │   ├── tests/unit/           単体テスト (src/ と同じ構成)
@@ -74,6 +76,7 @@ rs-terminal/
 | `write_pty(id, data)` | 疑似端末へ入力を送る |
 | `resize_pty(id, rows, cols)` | 疑似端末の大きさを変える |
 | `stop_pty(id)` | 疑似端末を終了する |
+| `load_config()` | 設定ファイルを読み込む。読めなくても、既定の設定と理由を返す |
 
 疑似端末の ID は、フロントエンドが決めます。出力を受け取る側が、起動の前に登録できるようにするためです。
 
@@ -83,6 +86,14 @@ rs-terminal/
 | `pty-exit` | 疑似端末の中のプロセスの終了 (`{ id }`) |
 
 新しいコマンドを足すときは、`#[tauri::command]` の後に `#[specta::specta]` を付けて、`src-tauri/src/lib.rs` の `specta_builder` の `collect_commands!` に登録します。そのあと `npm run bindings:generate` で `src/bindings.ts` を作り直し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。作り直しや足し忘れがあると、`cargo test` の `test_specta_builder_bindings_up_to_date` か `test_capabilities_allow_every_command` が失敗します。
+
+## 設定ファイル
+
+利用者向けの説明は [README.md](../README.md) にあります。実装は次のとおりです。
+
+- `src-tauri/src/config.rs` の `load_from` が読みます。ファイルが無ければ既定値で、書式が正しくなければ、既定値と理由 (`ConfigResult.error`) を返します。
+- 場所は、アプリが管理する `ConfigPath` で決めます (既定は `dirs::config_dir()` の下の `rsterminal/config.json`)。テストでは、一時ファイルを指します。
+- フロントエンドは、起動時に `load_config` で 1 回読み、`ConfigContext` で端末へ渡します。シェルと引数と作業ディレクトリは、`start_pty` が、起動のたびに読みます。
 
 ## ログ
 

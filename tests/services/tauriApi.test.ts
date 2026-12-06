@@ -8,6 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
 
 import {
+  loadConfig,
   onPtyExit,
   onPtyOutput,
   resizePty,
@@ -20,6 +21,13 @@ describe("tauriApi", () => {
   beforeEach(() => {
     invoke.mockReset().mockResolvedValue(undefined);
     listen.mockReset();
+  });
+
+  it("loadConfig は load_config を呼んで、結果を返す", async () => {
+    const result = { config: { fontSize: 14 }, error: null };
+    invoke.mockResolvedValue(result);
+    expect(await loadConfig()).toBe(result);
+    expect(invoke).toHaveBeenCalledWith("load_config");
   });
 
   it("startPty は start_pty を ID と行数と桁数つきで呼ぶ", async () => {

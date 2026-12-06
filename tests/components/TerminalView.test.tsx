@@ -1,4 +1,5 @@
 import { act, render } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -40,7 +41,25 @@ vi.mock("@xterm/addon-fit", () => ({
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 vi.mock("@/services/tauriApi", () => mocks.api);
 
+import { Terminal } from "@xterm/xterm";
 import TerminalView from "@/components/TerminalView";
+import { ConfigContext } from "@/configContext";
+import type { Config } from "@/services/tauriApi";
+
+const config: Config = {
+  fontFamily: "Test Mono",
+  fontSize: 18,
+  background: "#101010",
+  foreground: "#eeeeee",
+  shell: null,
+  shellArgs: [],
+  cwd: null,
+};
+
+/** 設定を渡して、表示する. */
+const wrap = (ui: ReactElement) => (
+  <ConfigContext.Provider value={config}>{ui}</ConfigContext.Provider>
+);
 
 /** ResizeObserver の偽物. 作った 1 つを, テストから動かす. */
 let resizeCallback: () => void;
@@ -86,7 +105,7 @@ describe("TerminalView", () => {
 
   it("表示したら、端末を開いてシェルを起動する", async () => {
     const { container } = render(
-      <TerminalView id={3} active={false} onExit={onExit} />,
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
     );
     await act(async () => {});
     expect(mocks.terminal.open).toHaveBeenCalledWith(
@@ -98,22 +117,34 @@ describe("TerminalView", () => {
     expect(mocks.api.onPtyExit).toHaveBeenCalledWith(3, expect.any(Function));
   });
 
+  it("設定のフォントと配色で、端末を作る", async () => {
+    render(wrap(<TerminalView id={3} active={false} onExit={onExit} />));
+    await act(async () => {});
+    expect(Terminal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fontFamily: "Test Mono",
+        fontSize: 18,
+        theme: { background: "#101010", foreground: "#eeeeee" },
+      }),
+    );
+  });
+
   it("キー入力を疑似端末へ送る", async () => {
-    render(<TerminalView id={3} active={false} onExit={onExit} />);
+    render(wrap(<TerminalView id={3} active={false} onExit={onExit} />));
     await act(async () => {});
     dataHandler("ls\r");
     expect(mocks.api.writePty).toHaveBeenCalledWith(3, "ls\r");
   });
 
   it("疑似端末の出力を端末に書く", async () => {
-    render(<TerminalView id={3} active={false} onExit={onExit} />);
+    render(wrap(<TerminalView id={3} active={false} onExit={onExit} />));
     await act(async () => {});
     outputHandler("hello");
     expect(mocks.terminal.write).toHaveBeenCalledWith("hello");
   });
 
   it("疑似端末の中のプロセスが終了したら、onExit を呼ぶ", async () => {
-    render(<TerminalView id={3} active={false} onExit={onExit} />);
+    render(wrap(<TerminalView id={3} active={false} onExit={onExit} />));
     await act(async () => {});
     exitHandler();
     expect(onExit).toHaveBeenCalledOnce();
@@ -122,10 +153,10 @@ describe("TerminalView", () => {
   it("onExit が変わっても、新しい方を呼ぶ", async () => {
     const next = vi.fn();
     const { rerender } = render(
-      <TerminalView id={3} active={false} onExit={onExit} />,
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
     );
     await act(async () => {});
-    rerender(<TerminalView id={3} active={false} onExit={next} />);
+    rerender(wrap(<TerminalView id={3} active={false} onExit={next} />));
     exitHandler();
     expect(next).toHaveBeenCalledOnce();
     expect(onExit).not.toHaveBeenCalled();
@@ -133,16 +164,16 @@ describe("TerminalView", () => {
 
   it("選ばれたら、端末にフォーカスを移す", async () => {
     const { rerender } = render(
-      <TerminalView id={3} active={false} onExit={onExit} />,
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
     );
     await act(async () => {});
     expect(mocks.terminal.focus).not.toHaveBeenCalled();
-    rerender(<TerminalView id={3} active={true} onExit={onExit} />);
+    rerender(wrap(<TerminalView id={3} active={true} onExit={onExit} />));
     expect(mocks.terminal.focus).toHaveBeenCalledOnce();
   });
 
   it("大きさが変わったら、端末に合わせて疑似端末の大きさを変える", async () => {
-    render(<TerminalView id={3} active={false} onExit={onExit} />);
+    render(wrap(<TerminalView id={3} active={false} onExit={onExit} />));
     await act(async () => {});
     mocks.fit.mockClear();
     resizeCallback();
@@ -152,7 +183,7 @@ describe("TerminalView", () => {
 
   it("消えるときに、後始末をして疑似端末を終了する", async () => {
     const { unmount } = render(
-      <TerminalView id={3} active={false} onExit={onExit} />,
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
     );
     await act(async () => {});
     unmount();
@@ -166,7 +197,7 @@ describe("TerminalView", () => {
 
   it("受け取りの登録が終わる前に消えたら、登録を解除して、起動しない", async () => {
     const { unmount } = render(
-      <TerminalView id={3} active={false} onExit={onExit} />,
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
     );
     unmount();
     await act(async () => {});
@@ -177,7 +208,7 @@ describe("TerminalView", () => {
 
   it("起動に失敗したら、端末に理由を書く", async () => {
     mocks.api.startPty.mockRejectedValue("no shell");
-    render(<TerminalView id={3} active={false} onExit={onExit} />);
+    render(wrap(<TerminalView id={3} active={false} onExit={onExit} />));
     await act(async () => {});
     expect(mocks.terminal.write).toHaveBeenCalledWith(
       expect.stringContaining("no shell"),
@@ -189,7 +220,7 @@ describe("TerminalView", () => {
     mocks.api.resizePty.mockRejectedValue("r");
     mocks.api.stopPty.mockRejectedValue("s");
     const { unmount } = render(
-      <TerminalView id={3} active={false} onExit={onExit} />,
+      wrap(<TerminalView id={3} active={false} onExit={onExit} />),
     );
     await act(async () => {});
     dataHandler("x");

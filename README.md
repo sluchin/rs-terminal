@@ -33,6 +33,42 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 
 macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。
 
+## 設定
+
+設定は JSON のファイル `config.json` に書きます。ファイルが無くても動きます。書いていない項目は、既定値になります。
+
+| OS | 場所 |
+| :--- | :--- |
+| Linux | `~/.config/rsterminal/config.json` |
+| macOS | `~/Library/Application Support/rsterminal/config.json` |
+| Windows | `%APPDATA%\rsterminal\config.json` |
+
+```json
+{
+  "fontFamily": "JetBrains Mono, monospace",
+  "fontSize": 15,
+  "background": "#1e1e2e",
+  "foreground": "#cdd6f4",
+  "shell": "/bin/zsh",
+  "shellArgs": ["-l"],
+  "cwd": "~/work"
+}
+```
+
+| 項目 | 内容 | 既定値 |
+| :--- | :--- | :--- |
+| `fontFamily` | 端末のフォント (CSS の `font-family` の書き方) | `Menlo, Consolas, 'DejaVu Sans Mono', monospace` |
+| `fontSize` | 文字の大きさ (px)。6 から 72 に収める | `14` |
+| `background` | 背景の色 (CSS の色) | `#181a20` |
+| `foreground` | 文字の色 (CSS の色) | `#e6e6e6` |
+| `shell` | 起動するシェル | 環境変数 `SHELL` (Windows では `COMSPEC`) |
+| `shellArgs` | シェルに渡す引数 | `[]` |
+| `cwd` | シェルを起動するディレクトリ。先頭の `~` はホームディレクトリ | ホームディレクトリ |
+
+- フォントと配色は、アプリの起動時に読みます。変えたら、アプリを開き直します。
+- シェルと引数と作業ディレクトリは、新しいタブや分割した画面を開くたびに読みます。
+- 書式が正しくないときや、読めないときは、既定の設定で動き、理由を画面の上に表示します。
+
 今後の予定は [TODO.md](TODO.md) を参照してください。
 
 ## クイックスタート (開発)

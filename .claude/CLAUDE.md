@@ -13,9 +13,9 @@ rsterminal は、Tauri v2 (バックエンド: Rust、フロントエンド: Rea
 
 ## プロジェクト構成
 
-- `src/`: フロントエンド。`layout.ts` はタブと分割の状態 (reducer。分割の割合とタブの並べ替えを含む) とキーの割り当てで、画面の表示から切り離してある。`components/` の `TerminalView.tsx` が xterm.js を表示して疑似端末とつなぎ、`PaneTree.tsx` が分割した画面、`TabBar.tsx` がタブを表示する。見えていないタブの端末も、消さずに残す。タブの並べ替えは HTML5 のドラッグ&ドロップを使うので、`tauri.conf.json` のウィンドウで `dragDropEnabled` を `false` にしてある (Windows で、ドラッグ&ドロップが効かなくなるため)。`services/tauriApi.ts` が IPC を呼ぶ。`bindings.ts` は tauri-specta が Rust の型から作る (手で編集しない)。
+- `src/`: フロントエンド。`configContext.ts` は読み込んだ設定を端末へ渡す (読み込み前は、端末を表示しない)。`layout.ts` はタブと分割の状態 (reducer。分割の割合とタブの並べ替えを含む) とキーの割り当てで、画面の表示から切り離してある。`components/` の `TerminalView.tsx` が xterm.js を表示して疑似端末とつなぎ、`PaneTree.tsx` が分割した画面、`TabBar.tsx` がタブを表示する。見えていないタブの端末も、消さずに残す。タブの並べ替えは HTML5 のドラッグ&ドロップを使うので、`tauri.conf.json` のウィンドウで `dragDropEnabled` を `false` にしてある (Windows で、ドラッグ&ドロップが効かなくなるため)。`services/tauriApi.ts` が IPC を呼ぶ。`bindings.ts` は tauri-specta が Rust の型から作る (手で編集しない)。
 - `tests/`: フロントエンドのテスト。`src/` と同じ構成で置く (`src/App.tsx` のテストは `tests/App.test.tsx`)。
-- `src-tauri/`: バックエンド。`src/pty.rs` (疑似端末と、ID ごとの管理。Tauri に依存しない)、`src/commands/pty.rs` (IPC コマンド)、`tests/unit/` (単体テスト。`src/` と同じ構成。対象のソースの末尾で `#[path]` の子モジュールとして組み込み、`use super::*;` を使う)、`build.rs` の `COMMANDS` と `capabilities/default.json` (権限)。
+- `src-tauri/`: バックエンド。`src/pty.rs` (疑似端末と、ID ごとの管理。Tauri に依存しない)、`src/config.rs` (設定ファイル `config.json` の読み込み。ファイルが無い、読めない、書式が正しくないときは、既定値で動く。場所は `ConfigPath` で管理して、テストでは一時ファイルを指す)、`src/commands/pty.rs` (IPC コマンド)、`tests/unit/` (単体テスト。`src/` と同じ構成。対象のソースの末尾で `#[path]` の子モジュールとして組み込み、`use super::*;` を使う)、`build.rs` の `COMMANDS` と `capabilities/default.json` (権限)。
 - `.github/workflows/`: `ci.yml` (検査、カバレッジ、ドキュメントの公開)、`release.yml` (タグでリリース)、`debug-build.yml` (手動のデバッグ版)。
 - `TODO.md`: ロードマップ。`docs/setup.md`: 開発者向けの文書。
 

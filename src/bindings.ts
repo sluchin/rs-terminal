@@ -13,6 +13,7 @@ export const commands = {
 	 * 
 	 *  * `app` - アプリケーションのハンドル (イベントの送信に使う).
 	 *  * `state` - 疑似端末の状態.
+	 *  * `config_path` - 設定ファイルの場所. シェルと引数と作業ディレクトリを, ここから読む.
 	 *  * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 	 *  * `rows` - 行数.
 	 *  * `cols` - 桁数.
@@ -60,5 +61,76 @@ export const commands = {
 	 *  * `id` - 疑似端末の ID.
 	 */
 	stopPty: (id: number) => __TAURI_INVOKE<void>("stop_pty", { id }),
+	/**
+	 *  設定ファイルを読み込みます. 読めなくても, 既定の設定を返します.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `path` - 設定ファイルの場所.
+	 * 
+	 *  # Returns
+	 * 
+	 *  使う設定と, 読めなかったときの理由.
+	 */
+	loadConfig: () => __TAURI_INVOKE<ConfigResult_Serialize>("load_config"),
+};
+
+/* Types */
+/**  設定. JSON のキーは, キャメルケース (`fontSize` など). */
+export type Config = Config_Serialize | Config_Deserialize;
+
+/**  設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
+export type ConfigResult = ConfigResult_Serialize | ConfigResult_Deserialize;
+
+/**  設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
+export type ConfigResult_Deserialize = {
+	/**  使う設定. */
+	config: Config_Deserialize,
+	/**  読めなかったときの理由. 読めたら [`None`]. */
+	error?: string | null,
+};
+
+/**  設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
+export type ConfigResult_Serialize = {
+	/**  使う設定. */
+	config: Config_Serialize,
+	/**  読めなかったときの理由. 読めたら [`None`]. */
+	error: string | null,
+};
+
+/**  設定. JSON のキーは, キャメルケース (`fontSize` など). */
+export type Config_Deserialize = {
+	/**  端末の文字のフォント (CSS の `font-family` の書き方). */
+	fontFamily?: string,
+	/**  端末の文字の大きさ (px). [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に収める. */
+	fontSize?: number,
+	/**  端末の背景の色 (CSS の色). */
+	background?: string,
+	/**  端末の文字の色 (CSS の色). */
+	foreground?: string,
+	/**  起動するシェル. 無い (または空) ときは, 環境変数 `SHELL` (Windows では `COMSPEC`). */
+	shell?: string | null,
+	/**  シェルに渡す引数. */
+	shellArgs?: string[],
+	/**  シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ. */
+	cwd?: string | null,
+};
+
+/**  設定. JSON のキーは, キャメルケース (`fontSize` など). */
+export type Config_Serialize = {
+	/**  端末の文字のフォント (CSS の `font-family` の書き方). */
+	fontFamily: string,
+	/**  端末の文字の大きさ (px). [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に収める. */
+	fontSize: number,
+	/**  端末の背景の色 (CSS の色). */
+	background: string,
+	/**  端末の文字の色 (CSS の色). */
+	foreground: string,
+	/**  起動するシェル. 無い (または空) ときは, 環境変数 `SHELL` (Windows では `COMSPEC`). */
+	shell: string | null,
+	/**  シェルに渡す引数. */
+	shellArgs: string[],
+	/**  シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ. */
+	cwd: string | null,
 };
 

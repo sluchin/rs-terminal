@@ -5,6 +5,8 @@
 
 /// フロントエンドと通信する IPC コマンドを提供するモジュール.
 pub mod commands;
+/// 設定ファイルを読み込むモジュール.
+pub mod config;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
 
@@ -24,6 +26,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::pty::write_pty,
             commands::pty::resize_pty,
             commands::pty::stop_pty,
+            commands::config::load_config,
         ])
 }
 
@@ -48,6 +51,7 @@ pub fn run() {
     let specta = specta_builder();
     tauri::Builder::default()
         .manage(pty::PtyState::default())
+        .manage(config::ConfigPath::default_location())
         .invoke_handler(specta.invoke_handler())
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

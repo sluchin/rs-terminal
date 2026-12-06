@@ -4,7 +4,13 @@
 ///
 /// ここに書いたコマンドには, 権限 `allow-<コマンド名 (`_` を `-` にしたもの)>` が作られます.
 /// 呼べるのは, `capabilities/default.json` で許可したコマンドだけです (書き忘れると, 実行時に拒否される).
-const COMMANDS: &[&str] = &["start_pty", "write_pty", "resize_pty", "stop_pty"];
+const COMMANDS: &[&str] = &[
+    "start_pty",
+    "write_pty",
+    "resize_pty",
+    "stop_pty",
+    "load_config",
+];
 
 fn main() {
     tauri_build::try_build(

@@ -1,10 +1,28 @@
-import { commands } from "@/bindings";
+import {
+  commands,
+  type Config_Serialize,
+  type ConfigResult_Serialize,
+} from "@/bindings";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+/** 設定 (`config.json`). */
+export type Config = Config_Serialize;
+/** 設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
+export type ConfigResult = ConfigResult_Serialize;
 
 /** 疑似端末の出力を知らせるイベントの名前 (バックエンドの `EVENT_OUTPUT`). */
 const EVENT_OUTPUT = "pty-output";
 /** 疑似端末の中のプロセスの終了を知らせるイベントの名前 (バックエンドの `EVENT_EXIT`). */
 const EVENT_EXIT = "pty-exit";
+
+/**
+ * 設定ファイルを読み込む. 読めなくても, 既定の設定と理由を返す.
+ *
+ * @returns 使う設定と, 読めなかったときの理由.
+ */
+export function loadConfig(): Promise<ConfigResult> {
+  return commands.loadConfig();
+}
 
 /**
  * シェルを疑似端末の中で起動する. 同じ ID の疑似端末があれば, 置き換える.

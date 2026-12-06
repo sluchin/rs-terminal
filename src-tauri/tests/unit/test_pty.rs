@@ -14,6 +14,7 @@ fn spawn_collecting(
     let session = PtySession::spawn(
         program,
         args,
+        None,
         24,
         80,
         move |text| {
@@ -92,8 +93,36 @@ fn test_spawn_reports_output_and_exit() {
 
 #[cfg(unix)]
 #[test]
+fn test_spawn_starts_in_the_given_directory() {
+    let dir = std::env::temp_dir().canonicalize().expect("temp dir");
+    let (out_tx, out_rx) = mpsc::channel();
+    let _session = PtySession::spawn(
+        "/bin/sh",
+        &["-c", "pwd"],
+        Some(&dir),
+        24,
+        80,
+        move |text| {
+            let _ = out_tx.send(text);
+        },
+        || {},
+    )
+    .expect("spawn");
+    wait_for(&out_rx, dir.to_str().expect("utf-8 path"));
+}
+
+#[cfg(unix)]
+#[test]
 fn test_spawn_unknown_program_fails() {
-    let result = PtySession::spawn("/nonexistent/rsterminal-test", &[], 24, 80, |_| {}, || {});
+    let result = PtySession::spawn(
+        "/nonexistent/rsterminal-test",
+        &[],
+        None,
+        24,
+        80,
+        |_| {},
+        || {},
+    );
     assert!(result.is_err());
 }
 
