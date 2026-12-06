@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "resize_pty",
     "stop_pty",
     "load_config",
+    "log_frontend_message",
 ];
 
 fn main() {

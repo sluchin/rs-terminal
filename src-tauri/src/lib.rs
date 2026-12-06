@@ -7,6 +7,8 @@
 pub mod commands;
 /// 設定ファイルを読み込むモジュール.
 pub mod config;
+/// 標準エラー出力とログファイルへのログ出力を設定するモジュール.
+pub mod logging;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
 
@@ -27,12 +29,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::pty::resize_pty,
             commands::pty::stop_pty,
             commands::config::load_config,
+            commands::frontend_log::log_frontend_message,
         ])
 }
 
 /// アプリケーションを起動して, イベントループを実行します.
 ///
-/// ログレベルは環境変数 `RUST_LOG` で変更できます (既定は, デバッグ版はデバッグ以上, リリース版は情報以上).
+/// ログは標準エラー出力とログファイルへ出します (`logging` モジュール). レベルは環境変数 `RUST_LOG` で変更できます.
 ///
 /// # Panics
 ///
@@ -40,14 +43,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 // Tauri のイベントループを起動するもので, cargo test では検証できない.
 #[cfg(not(tarpaulin_include))]
 pub fn run() {
-    let default_level = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "info"
-    };
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_level))
-        .init();
-    log::info!("起動: rsterminal {}", env!("CARGO_PKG_VERSION"));
+    logging::init_logging();
     let specta = specta_builder();
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())

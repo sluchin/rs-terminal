@@ -73,6 +73,21 @@ export const commands = {
 	 *  使う設定と, 読めなかったときの理由.
 	 */
 	loadConfig: () => __TAURI_INVOKE<ConfigResult_Serialize>("load_config"),
+	/**
+	 *  フロントエンドのログメッセージを, バックエンドのログ (標準エラー出力とログファイル) へ記録します.
+	 * 
+	 *  フロントエンドの `loglevel` の出力を, ブラウザの開発者ツールでしか見られないコンソールだけでなく,
+	 *  バックエンドのログファイルにも残すために使います. IPC の回数を減らすため, フロントエンドは
+	 *  複数件をまとめて送ります. 1 件は 1 行で記録します (改行などの制御文字はエスケープする).
+	 *  時刻は, 記録した時刻ではなく, フロントエンドでログを出した時刻 (`time`) にします.
+	 *  ターゲットは, 機能の名前 (`name`) ごとに `frontend::<機能の名前>` にします.
+	 *  ログの記録自体は失敗しないため, 戻り値はありません.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `entries` - ログ (古い順).
+	 */
+	logFrontendMessage: (entries: FrontendLogEntry[]) => __TAURI_INVOKE<void>("log_frontend_message", { entries }),
 };
 
 /* Types */
@@ -142,6 +157,18 @@ export type Config_Serialize = {
 	keybindings: Keybindings_Serialize,
 };
 
+/**  フロントエンドから送られる, 1 件のログ. */
+export type FrontendLogEntry = {
+	/**  ログの重大度. */
+	level: LogLevel,
+	/**  ログを出した時刻 (UNIX 時間のミリ秒. JavaScript の `Date.now()`). */
+	time: number | null,
+	/**  ログを出した機能の名前 (`loglevel` のロガーの名前. `explorer` など). 名前の無いロガーは空文字列. */
+	name: string,
+	/**  ログの内容. */
+	message: string,
+};
+
 /**
  *  キーの割り当て. 値は, 修飾キーとキーを `+` でつないだ文字列 (例: `Mod+Shift+T`). 空の文字列なら, 割り当てない.
  * 
@@ -208,4 +235,15 @@ export type Keybindings_Serialize = {
 	/**  クリップボードの文字列を, いまの画面へ貼り付ける. */
 	paste: string,
 };
+
+/**  フロントエンドから送られる, ログの重大度. */
+export type LogLevel = 
+/**  詳細なデバッグ情報. */
+"debug" | 
+/**  通常の操作の記録. */
+"info" | 
+/**  警告. */
+"warn" | 
+/**  エラー. */
+"error";
 

@@ -1,5 +1,6 @@
 import {
   commands,
+  type FrontendLogEntry,
   type Config_Serialize,
   type ConfigResult_Serialize,
   type Keybindings_Serialize,
@@ -9,6 +10,8 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 /** 設定 (`config.json`). */
 export type Config = Config_Serialize;
+export type { FrontendLogEntry, LogLevel } from "@/bindings";
+
 /** キーの割り当て (設定の `keybindings`). */
 export type Keybindings = Keybindings_Serialize;
 /** 設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
@@ -26,6 +29,17 @@ const EVENT_EXIT = "pty-exit";
  */
 export function loadConfig(): Promise<ConfigResult> {
   return commands.loadConfig();
+}
+
+/**
+ * フロントエンドのログを, バックエンドのログ (標準エラー出力とログファイル) へ記録する.
+ *
+ * @param entries - ログ (古い順).
+ */
+export async function logFrontendMessage(
+  entries: FrontendLogEntry[],
+): Promise<void> {
+  await commands.logFrontendMessage(entries);
 }
 
 /**

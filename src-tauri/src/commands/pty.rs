@@ -76,6 +76,7 @@ pub fn start_pty<R: Runtime>(
             let _ = app.emit(EVENT_EXIT, PtyExit { id });
         },
     )?;
+    log::info!("疑似端末を起動: id={id} program={program} cwd={cwd:?}");
     state.replace(id, session);
     Ok(())
 }

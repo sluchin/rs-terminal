@@ -106,8 +106,10 @@ rs-terminal/
 
 ## ログ
 
-- バックエンドは環境変数 `RUST_LOG` でレベルを変えられます (既定は、デバッグ版がデバッグ以上、リリース版が情報以上)。
-- フロントエンドは loglevel を使い、デバッグ版 (`npm run tauri:dev`) はデバッグ以上、リリース版は情報以上を出します。
+- バックエンドは `src-tauri/src/logging.rs` で、標準エラー出力とログファイル (`<データディレクトリ>/rsterminal/logs/rsterminal.log`。5 MB で世代送り、3 世代) へ出します。場所と見かたは [README.md](../README.md) にあります。
+- レベルは、環境変数 `RUST_LOG` で上書きできます (既定は、デバッグ版がデバッグ以上、リリース版が情報以上)。
+- フロントエンドは loglevel を使います。`src/services/logForwarder.ts` が、ログを開発者ツールのコンソールに加えて、`log_frontend_message` コマンドでバックエンドへ転送します (機能ごとのロガーの名前は `front/<名前>` になります)。
+- 端末の入出力の内容や、パスワードなどの秘密は、ログに書きません。
 
 ## GitHub Actions
 

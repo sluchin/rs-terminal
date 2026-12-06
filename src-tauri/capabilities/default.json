@@ -12,6 +12,7 @@
     "allow-resize-pty",
     "allow-stop-pty",
     "allow-load-config",
+    "allow-log-frontend-message",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text"
   ]

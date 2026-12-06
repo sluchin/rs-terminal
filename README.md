@@ -106,6 +106,21 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 - シェルと引数と作業ディレクトリは、新しいタブや分割した画面を開くたびに読みます。
 - 書式が正しくないときや、読めないときは、既定の設定で動き、理由を画面の上に表示します。
 
+## ログ
+
+ログは、標準エラー出力と、ログファイルの両方に出ます。
+
+| OS | ログファイル |
+| :--- | :--- |
+| Linux | `~/.local/share/rsterminal/logs/rsterminal.log` |
+| macOS | `~/Library/Application Support/rsterminal/logs/rsterminal.log` |
+| Windows | `%LOCALAPPDATA%\rsterminal\logs\rsterminal.log` |
+
+- 1 ファイルが 5 MB を超えると、世代を送ります (`rsterminal.log.1` から `.3` まで残します)。
+- デバッグ版 (`npm run tauri:dev`) はデバッグ以上、リリース版は情報以上を出します。環境変数 `RUST_LOG` で、レベルを変えられます (例: `RUST_LOG=debug`)。
+- 画面側 (フロントエンド) のログも、同じファイルに、`front/<機能名>` の場所で残ります。
+- 端末の入出力の内容は、ログに書きません。
+
 今後の予定は [TODO.md](TODO.md) を参照してください。
 
 ## クイックスタート (開発)

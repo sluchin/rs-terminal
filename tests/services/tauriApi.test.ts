@@ -15,6 +15,7 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 
 import {
   loadConfig,
+  logFrontendMessage,
   onPtyExit,
   onPtyOutput,
   readClipboard,
@@ -29,6 +30,14 @@ describe("tauriApi", () => {
   beforeEach(() => {
     invoke.mockReset().mockResolvedValue(undefined);
     listen.mockReset();
+  });
+
+  it("logFrontendMessage は log_frontend_message を呼ぶ", async () => {
+    const entries = [
+      { level: "info" as const, time: 1, name: "", message: "m" },
+    ];
+    await logFrontendMessage(entries);
+    expect(invoke).toHaveBeenCalledWith("log_frontend_message", { entries });
   });
 
   it("writeClipboard はクリップボードへ書く", async () => {
