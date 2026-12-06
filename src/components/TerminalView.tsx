@@ -1,17 +1,20 @@
 import {
+  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
 } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import log from "loglevel";
+import ContextMenu from "@/components/ContextMenu";
 import { ConfigContext } from "@/configContext";
-import { PaneRegistryContext } from "@/paneRegistry";
+import { PaneRegistryContext, type PaneHandle } from "@/paneRegistry";
 import type { Config } from "@/services/tauriApi";
 import {
   onPtyExit,
@@ -64,6 +67,13 @@ export default function TerminalView({
   // 検索を開く操作の回数. 開いたままでも, 入力欄にフォーカスを戻すために数える.
   const [findRequests, setFindRequests] = useState(0);
   const terminalRef = useRef<Terminal | null>(null);
+  const handleRef = useRef<PaneHandle | null>(null);
+  // 右クリックのメニュー. 開いた位置と, そのときにコピーできるか.
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    canCopy: boolean;
+  } | null>(null);
   const onExitRef = useRef(onExit);
 
   useEffect(() => {
@@ -87,7 +97,7 @@ export default function TerminalView({
     terminal.open(container);
     fit.fit();
     terminalRef.current = terminal;
-    registry?.set(id, {
+    const handle: PaneHandle = {
       find: () => {
         setSearching(true);
         setFindRequests((count) => count + 1);
@@ -99,7 +109,9 @@ export default function TerminalView({
       paste: async () => {
         terminal.paste(await readClipboard());
       },
-    });
+    };
+    handleRef.current = handle;
+    registry?.set(id, handle);
 
     // 開発時の StrictMode では, 作成と破棄が続けて起きる. 破棄のあとに届いた結果は捨てる.
     let disposed = false;
@@ -142,6 +154,7 @@ export default function TerminalView({
       disposed = true;
       terminalRef.current = null;
       searchRef.current = null;
+      handleRef.current = null;
       registry?.delete(id);
       observer.disconnect();
       input.dispose();
@@ -177,8 +190,25 @@ export default function TerminalView({
     }
   };
 
+  const onContextMenu = (event: MouseEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setMenu({
+      x: event.clientX,
+      y: event.clientY,
+      canCopy: (terminalRef.current as Terminal).getSelection() !== "",
+    });
+  };
+
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    terminalRef.current?.focus();
+  }, []);
+
+  const report = (name: string) => (e: unknown) =>
+    log.error(`${name} failed`, e);
+
   return (
-    <div className="terminal-wrapper">
+    <div className="terminal-wrapper" onContextMenu={onContextMenu}>
       <div ref={containerRef} className="terminal-view" />
       {searching && (
         <div className="search-bar" role="search">
@@ -214,6 +244,30 @@ export default function TerminalView({
             ×
           </button>
         </div>
+      )}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={closeMenu}
+          items={[
+            {
+              label: "コピー",
+              disabled: !menu.canCopy,
+              onSelect: () =>
+                void handleRef.current?.copy().catch(report("copy")),
+            },
+            {
+              label: "貼り付け",
+              onSelect: () =>
+                void handleRef.current?.paste().catch(report("paste")),
+            },
+            {
+              label: "検索",
+              onSelect: () => handleRef.current?.find(),
+            },
+          ]}
+        />
       )}
     </div>
   );

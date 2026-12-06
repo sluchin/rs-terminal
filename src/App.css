@@ -174,3 +174,32 @@ body,
   color: inherit;
   cursor: pointer;
 }
+
+.context-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 4px 0;
+  background: #101218;
+  border: 1px solid #3b6ea8;
+  z-index: 10;
+}
+
+.context-menu button {
+  padding: 4px 16px;
+  background: none;
+  border: none;
+  color: #e6e6e6;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu button:hover:not(:disabled) {
+  background: #3b6ea8;
+}
+
+.context-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

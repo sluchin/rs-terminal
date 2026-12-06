@@ -303,6 +303,77 @@ describe("TerminalView", () => {
       expect(mocks.terminal.paste).toHaveBeenCalledWith("pasted text");
     });
 
+    describe("右クリックのメニュー", () => {
+      const openMenu = async (selection: string) => {
+        mocks.terminal.getSelection.mockReturnValue(selection);
+        const view = await setup();
+        fireEvent.contextMenu(
+          view.container.querySelector(".terminal-wrapper")!,
+          {
+            clientX: 12,
+            clientY: 34,
+          },
+        );
+        return view;
+      };
+
+      it("右クリックで、クリックした位置にメニューを開く", async () => {
+        await openMenu("abc");
+        const menu = screen.getByRole("menu");
+        expect(menu.style.left).toBe("12px");
+        expect(menu.style.top).toBe("34px");
+      });
+
+      it("選んでいる文字列があれば、コピーできる。選ぶと、コピーして閉じる", async () => {
+        await openMenu("abc");
+        fireEvent.click(screen.getByRole("menuitem", { name: "コピー" }));
+        await act(async () => {});
+        expect(mocks.api.writeClipboard).toHaveBeenCalledWith("abc");
+        expect(screen.queryByRole("menu")).toBeNull();
+        expect(mocks.terminal.focus).toHaveBeenCalled();
+      });
+
+      it("何も選んでいなければ、コピーは選べない", async () => {
+        await openMenu("");
+        expect(
+          (
+            screen.getByRole("menuitem", {
+              name: "コピー",
+            }) as HTMLButtonElement
+          ).disabled,
+        ).toBe(true);
+      });
+
+      it("貼り付けを選ぶと、クリップボードの文字列を貼り付ける", async () => {
+        mocks.api.readClipboard.mockResolvedValue("pasted");
+        await openMenu("");
+        fireEvent.click(screen.getByRole("menuitem", { name: "貼り付け" }));
+        await act(async () => {});
+        expect(mocks.terminal.paste).toHaveBeenCalledWith("pasted");
+      });
+
+      it("貼り付けに失敗しても、例外にしない", async () => {
+        mocks.api.readClipboard.mockRejectedValue(new Error("denied"));
+        await openMenu("");
+        fireEvent.click(screen.getByRole("menuitem", { name: "貼り付け" }));
+        await act(async () => {});
+        expect(mocks.terminal.paste).not.toHaveBeenCalled();
+      });
+
+      it("検索を選ぶと、検索の入力欄を開く", async () => {
+        await openMenu("");
+        fireEvent.click(screen.getByRole("menuitem", { name: "検索" }));
+        await act(async () => {});
+        expect(screen.getByLabelText("検索")).toBeTruthy();
+      });
+
+      it("Esc で閉じる", async () => {
+        await openMenu("");
+        fireEvent.keyDown(window, { key: "Escape" });
+        expect(screen.queryByRole("menu")).toBeNull();
+      });
+    });
+
     it("検索を開くと、入力欄を表示してフォーカスする", async () => {
       const { registry } = await setup();
       expect(screen.queryByRole("search")).toBeNull();
