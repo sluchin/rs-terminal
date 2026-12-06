@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-26.04
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     # GitHub Pagesへデプロイするために必要な権限
     permissions:
       contents: read
@@ -199,8 +199,18 @@ jobs:
           path: combined_docs/
 
       # GitHub Pagesへデプロイ
+      # GitHub Pages 側が, 理由を示さずに "Deployment failed, try again later." と返すことがある
+      # (成果物は正常で, 同じ内容の別の実行は成功する). 1 度だけ, 続けてやり直す.
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages
+
+      - name: Deploy to GitHub Pages (retry)
+        id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages
