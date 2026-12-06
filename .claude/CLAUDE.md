@@ -1,6 +1,31 @@
 # プロジェクト設定
 
-ターミナル。
+rsterminal は、Tauri v2 (バックエンド: Rust、フロントエンド: React 19 / TypeScript / Vite) で作るターミナル。疑似端末は `portable-pty`、画面の表示は xterm.js。
+
+## コマンド
+
+すべてリポジトリのルートで実行する (`package.json` の scripts)。詳しくは `docs/setup.md`。
+
+- 開発サーバー: `npm run tauri:dev`
+- テスト: `npm run test` (Vitest) と `npm run test:rust` (`cargo test`)。`cargo` を使うコマンドは、先に `npm run build` で `dist/` を作る。
+- 整形と静的解析とテスト (CI と同じ): `npm run check`
+- カバレッジ (フロントエンドもバックエンドも 100%): `npm run coverage`
+
+## プロジェクト構成
+
+- `src/`: フロントエンド。`components/TerminalView.tsx` が xterm.js を表示して、疑似端末とつなぐ。`services/tauriApi.ts` が IPC を呼ぶ。
+- `tests/`: フロントエンドのテスト。`src/` と同じ構成で置く (`src/App.tsx` のテストは `tests/App.test.tsx`)。
+- `src-tauri/`: バックエンド。`src/pty.rs` (疑似端末。Tauri に依存しない)、`src/commands/pty.rs` (IPC コマンド)、`tests/unit/` (単体テスト。`src/` と同じ構成。対象のソースの末尾で `#[path]` の子モジュールとして組み込み、`use super::*;` を使う)、`build.rs` の `COMMANDS` と `capabilities/default.json` (権限)。
+- `TODO.md`: ロードマップ。`docs/setup.md`: 開発者向けの文書。
+
+## コードの規約
+
+- フロントエンドとバックエンドは、Tauri の IPC (`invoke` とコマンド、イベント) だけで結ぶ。コマンドを足したら、`lib.rs` の `generate_handler!`、`build.rs` の `COMMANDS`、`capabilities/default.json`、`src/services/tauriApi.ts`、両方のテストを、まとめて直す。
+- ロジックは、Tauri のランタイムに依存しない関数として書き、`cargo test` で検証する。テストできない起動の部分だけを `#[cfg(not(tarpaulin_include))]` でカバレッジから除外して、理由をコメントに書く。
+- Rust の公開する関数と構造体には、`///` のドキュメントコメントを付ける (引数は `# Arguments`、戻り値は `# Returns`、パニックしうるときは `# Panics`)。TypeScript の公開するものには、TSDoc を付ける。コメントは日本語で、文末は「.」。
+- Rust の実行時のコード (`src`) で、`unwrap()` と `expect()` を避ける。IPC コマンドの失敗は、`Result<T, String>` で返す。
+- TypeScript は `any` を避ける。ログは `console.*` ではなく `loglevel` を使う。
+- カバレッジは、フロントエンドもバックエンドも 100% を保つ。
 
 ## コミットガイドライン
 

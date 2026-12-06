@@ -1,0 +1,18 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #181a20;
+}
+
+.app {
+  height: 100%;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.terminal-view {
+  height: 100%;
+  width: 100%;
+}

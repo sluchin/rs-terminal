@@ -1,0 +1,15 @@
+//! ビルドスクリプト. Tauri のビルド (設定・権限・アイコンなど) を行います.
+
+/// フロントエンドから呼べる, アプリ独自の IPC コマンド (`lib.rs` の `run` と同じもの).
+///
+/// ここに書いたコマンドには, 権限 `allow-<コマンド名 (`_` を `-` にしたもの)>` が作られます.
+/// 呼べるのは, `capabilities/default.json` で許可したコマンドだけです (書き忘れると, 実行時に拒否される).
+const COMMANDS: &[&str] = &["start_pty", "write_pty", "resize_pty", "stop_pty"];
+
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run tauri-build");
+}

@@ -19,3 +19,29 @@ target
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# Node.js
+node_modules
+dist
+dist-ssr
+*.local
+npm-debug.log*
+
+# エディタ
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
+
+# カバレッジ
+coverage/
+tarpaulin-report.html
+*.profraw
+
+# ドキュメントの出力 (npm run doc)
+/docs/fe/
+/src-tauri/target/
+
+# Claude Code のローカル設定
+.claude/settings.local.json
