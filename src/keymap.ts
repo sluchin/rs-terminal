@@ -1,11 +1,29 @@
 import type { LayoutAction } from "@/layout";
 import type { Keybindings } from "@/services/tauriApi";
 
+/** 選んでいる画面 (端末) に届ける操作. レイアウトの状態は変えない. */
+export type PaneCommand = { type: "find" | "copy" | "paste" };
+
+/** キーで呼べる操作. レイアウトを変える操作と, 画面に届ける操作. */
+export type AppAction = LayoutAction | PaneCommand;
+
+/**
+ * 操作が, 画面に届けるものかを調べる.
+ *
+ * @param action - 操作.
+ * @returns 画面に届ける操作なら `true`.
+ */
+export function isPaneCommand(action: AppAction): action is PaneCommand {
+  return (
+    action.type === "find" || action.type === "copy" || action.type === "paste"
+  );
+}
+
 /** キーを割り当てられる操作の名前. 設定ファイルの `keybindings` のキーと同じ. */
 export type KeyAction = keyof Keybindings;
 
 /** 操作の名前と, 実際の操作の対応. 並べた順に, 同じキーの割り当てを調べる (先のものが優先). */
-const ACTIONS: Array<[KeyAction, LayoutAction]> = [
+const ACTIONS: Array<[KeyAction, AppAction]> = [
   ["newTab", { type: "newTab" }],
   ["closePane", { type: "closeActivePane" }],
   ["splitRow", { type: "split", direction: "row" }],
@@ -14,6 +32,9 @@ const ACTIONS: Array<[KeyAction, LayoutAction]> = [
   ["prevTab", { type: "cycleTab", delta: -1 }],
   ["moveTabNext", { type: "moveActiveTab", delta: 1 }],
   ["moveTabPrev", { type: "moveActiveTab", delta: -1 }],
+  ["find", { type: "find" }],
+  ["copy", { type: "copy" }],
+  ["paste", { type: "paste" }],
 ];
 
 /** キー名の別名と, `KeyboardEvent.code` の対応. 英字, 数字, F1 から F12 は, 別に扱う. */
@@ -52,7 +73,7 @@ export interface Chord {
 
 /** キーの割り当て 1 件. */
 export interface KeymapEntry {
-  action: LayoutAction;
+  action: AppAction;
   chord: Chord;
 }
 
@@ -201,7 +222,7 @@ export function shortcutAction(
     "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"
   >,
   keymap: Keymap,
-): LayoutAction | null {
+): AppAction | null {
   return (
     keymap.entries.find((entry) => matches(event, entry.chord))?.action ?? null
   );

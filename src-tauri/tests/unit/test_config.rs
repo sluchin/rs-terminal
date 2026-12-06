@@ -31,6 +31,20 @@ fn test_sanitized_clamps_the_font_size() {
 }
 
 #[test]
+fn test_sanitized_limits_the_scrollback() {
+    let large = Config {
+        scrollback: MAX_SCROLLBACK + 1,
+        ..Config::default()
+    };
+    let none = Config {
+        scrollback: 0,
+        ..Config::default()
+    };
+    assert_eq!(large.sanitized().scrollback, MAX_SCROLLBACK);
+    assert_eq!(none.sanitized().scrollback, 0);
+}
+
+#[test]
 fn test_sanitized_drops_empty_shell_and_cwd() {
     let config = Config {
         shell: Some(String::new()),

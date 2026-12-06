@@ -54,6 +54,7 @@ rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
 │   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
 │   ├── configContext.ts      読み込んだ設定を、端末へ渡す
+│   ├── paneRegistry.ts       画面ごとの処理 (検索、コピー、貼り付け) の登録
 │   ├── keymap.ts             キーの割り当ての解釈と、キー入力の照合
 │   ├── layout.ts             タブと分割の状態 (reducer、分割の割合、タブの並べ替え)
 │   ├── components/           TerminalView.tsx (xterm.js の表示)、PaneTree.tsx (分割した画面)、TabBar.tsx (タブ)
@@ -87,6 +88,12 @@ rs-terminal/
 | `pty-exit` | 疑似端末の中のプロセスの終了 (`{ id }`) |
 
 新しいコマンドを足すときは、`#[tauri::command]` の後に `#[specta::specta]` を付けて、`src-tauri/src/lib.rs` の `specta_builder` の `collect_commands!` に登録します。そのあと `npm run bindings:generate` で `src/bindings.ts` を作り直し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。作り直しや足し忘れがあると、`cargo test` の `test_specta_builder_bindings_up_to_date` か `test_capabilities_allow_every_command` が失敗します。
+
+## 検索、コピー、貼り付け
+
+- 検索は、xterm.js の検索アドオン (`@xterm/addon-search`) を使い、入力欄は `TerminalView` が持ちます。
+- コピーと貼り付けは、Tauri のクリップボードのプラグイン (`tauri-plugin-clipboard-manager`) を使います。権限は `capabilities/default.json` の `clipboard-manager:allow-read-text` と `clipboard-manager:allow-write-text` です。
+- 検索、コピー、貼り付けのキーは、選んでいる画面だけに届けます。端末は、表示するあいだ、画面の ID で処理を `PaneRegistry` に登録し、`App` が、選んでいる画面の処理を呼びます。
 
 ## 設定ファイル
 

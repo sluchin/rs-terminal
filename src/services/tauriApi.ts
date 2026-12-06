@@ -5,6 +5,7 @@ import {
   type Keybindings_Serialize,
 } from "@/bindings";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 /** 設定 (`config.json`). */
 export type Config = Config_Serialize;
@@ -25,6 +26,24 @@ const EVENT_EXIT = "pty-exit";
  */
 export function loadConfig(): Promise<ConfigResult> {
   return commands.loadConfig();
+}
+
+/**
+ * クリップボードへ文字列を書く.
+ *
+ * @param text - 書く文字列.
+ */
+export function writeClipboard(text: string): Promise<void> {
+  return writeText(text);
+}
+
+/**
+ * クリップボードの文字列を読む.
+ *
+ * @returns クリップボードの文字列.
+ */
+export function readClipboard(): Promise<string> {
+  return readText();
 }
 
 /**

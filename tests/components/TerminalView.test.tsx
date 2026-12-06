@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,9 +12,17 @@ const mocks = vi.hoisted(() => {
     dispose: vi.fn(),
     onData: vi.fn(),
     focus: vi.fn(),
+    getSelection: vi.fn(),
+    paste: vi.fn(),
+  };
+  const search = {
+    findNext: vi.fn(),
+    findPrevious: vi.fn(),
+    clearDecorations: vi.fn(),
   };
   return {
     terminal,
+    search,
     fit: vi.fn(),
     inputDispose: vi.fn(),
     api: {
@@ -24,6 +32,8 @@ const mocks = vi.hoisted(() => {
       stopPty: vi.fn(),
       onPtyOutput: vi.fn(),
       onPtyExit: vi.fn(),
+      readClipboard: vi.fn(),
+      writeClipboard: vi.fn(),
     },
   };
 });
@@ -38,12 +48,18 @@ vi.mock("@xterm/addon-fit", () => ({
     return { fit: mocks.fit };
   }),
 }));
+vi.mock("@xterm/addon-search", () => ({
+  SearchAddon: vi.fn(function () {
+    return mocks.search;
+  }),
+}));
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 vi.mock("@/services/tauriApi", () => mocks.api);
 
 import { Terminal } from "@xterm/xterm";
 import TerminalView from "@/components/TerminalView";
 import { ConfigContext } from "@/configContext";
+import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
 import type { Config, Keybindings } from "@/services/tauriApi";
 
 const DEFAULT_KEYBINDINGS: Keybindings = {
@@ -55,11 +71,15 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   prevTab: "Mod+PageUp",
   moveTabNext: "Mod+Shift+PageDown",
   moveTabPrev: "Mod+Shift+PageUp",
+  find: "Mod+Shift+F",
+  copy: "Mod+Shift+C",
+  paste: "Mod+Shift+V",
 };
 
 const config: Config = {
   fontFamily: "Test Mono",
   fontSize: 18,
+  scrollback: 5000,
   background: "#101010",
   foreground: "#eeeeee",
   shell: null,
@@ -136,6 +156,7 @@ describe("TerminalView", () => {
       expect.objectContaining({
         fontFamily: "Test Mono",
         fontSize: 18,
+        scrollback: 5000,
         theme: { background: "#101010", foreground: "#eeeeee" },
       }),
     );
@@ -240,5 +261,125 @@ describe("TerminalView", () => {
     unmount();
     await act(async () => {});
     expect(mocks.terminal.write).not.toHaveBeenCalled();
+  });
+
+  describe("画面の操作 (検索、コピー、貼り付け)", () => {
+    const setup = async () => {
+      const registry: PaneRegistry = new Map();
+      const view = render(
+        <PaneRegistryContext.Provider value={registry}>
+          {wrap(<TerminalView id={3} active={false} onExit={onExit} />)}
+        </PaneRegistryContext.Provider>,
+      );
+      await act(async () => {});
+      return { registry, ...view };
+    };
+
+    it("表示するあいだ、画面の ID で登録する", async () => {
+      const { registry, unmount } = await setup();
+      expect(registry.has(3)).toBe(true);
+      unmount();
+      expect(registry.has(3)).toBe(false);
+    });
+
+    it("選んだ文字列を、クリップボードへコピーする", async () => {
+      const { registry } = await setup();
+      mocks.terminal.getSelection.mockReturnValue("selected");
+      await registry.get(3)?.copy();
+      expect(mocks.api.writeClipboard).toHaveBeenCalledWith("selected");
+    });
+
+    it("何も選んでいなければ、コピーしない", async () => {
+      const { registry } = await setup();
+      mocks.terminal.getSelection.mockReturnValue("");
+      await registry.get(3)?.copy();
+      expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
+    });
+
+    it("クリップボードの文字列を、端末へ貼り付ける", async () => {
+      const { registry } = await setup();
+      mocks.api.readClipboard.mockResolvedValue("pasted text");
+      await registry.get(3)?.paste();
+      expect(mocks.terminal.paste).toHaveBeenCalledWith("pasted text");
+    });
+
+    it("検索を開くと、入力欄を表示してフォーカスする", async () => {
+      const { registry } = await setup();
+      expect(screen.queryByRole("search")).toBeNull();
+      await act(async () => registry.get(3)?.find());
+      const input = screen.getByLabelText("検索");
+      expect(input).toHaveFocus();
+    });
+
+    it("開いたまま、もう一度開くと、入力欄を選び直す", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      const input = screen.getByLabelText("検索") as HTMLInputElement;
+      fireEvent.change(input, { target: { value: "abc" } });
+      (document.activeElement as HTMLElement).blur();
+      await act(async () => registry.get(3)?.find());
+      expect(input).toHaveFocus();
+    });
+
+    it("入力するたびに、続けて検索する。空にしたら、検索しない", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      const input = screen.getByLabelText("検索");
+      fireEvent.change(input, { target: { value: "abc" } });
+      expect(mocks.search.findNext).toHaveBeenCalledWith("abc", {
+        incremental: true,
+      });
+      mocks.search.findNext.mockClear();
+      fireEvent.change(input, { target: { value: "" } });
+      expect(mocks.search.findNext).not.toHaveBeenCalled();
+    });
+
+    it("Enter で次を、Shift+Enter で前を検索する", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      const input = screen.getByLabelText("検索");
+      fireEvent.change(input, { target: { value: "abc" } });
+      mocks.search.findNext.mockClear();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(mocks.search.findNext).toHaveBeenCalledWith("abc");
+      fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+      expect(mocks.search.findPrevious).toHaveBeenCalledWith("abc");
+    });
+
+    it("入力が空なら、Enter でも検索しない。ほかのキーも、何もしない", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      const input = screen.getByLabelText("検索");
+      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.keyDown(input, { key: "a" });
+      expect(mocks.search.findNext).not.toHaveBeenCalled();
+      expect(mocks.search.findPrevious).not.toHaveBeenCalled();
+    });
+
+    it("ボタンで、前後を検索する。入力が空なら、押せない", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      expect(screen.getByLabelText("次を検索")).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("検索"), {
+        target: { value: "abc" },
+      });
+      mocks.search.findNext.mockClear();
+      fireEvent.click(screen.getByLabelText("次を検索"));
+      expect(mocks.search.findNext).toHaveBeenCalledWith("abc");
+      fireEvent.click(screen.getByLabelText("前を検索"));
+      expect(mocks.search.findPrevious).toHaveBeenCalledWith("abc");
+    });
+
+    it("Esc と閉じるボタンで、検索を閉じて、端末にフォーカスを戻す", async () => {
+      const { registry } = await setup();
+      await act(async () => registry.get(3)?.find());
+      fireEvent.keyDown(screen.getByLabelText("検索"), { key: "Escape" });
+      expect(screen.queryByRole("search")).toBeNull();
+      expect(mocks.search.clearDecorations).toHaveBeenCalled();
+      expect(mocks.terminal.focus).toHaveBeenCalled();
+      await act(async () => registry.get(3)?.find());
+      fireEvent.click(screen.getByLabelText("検索を閉じる"));
+      expect(screen.queryByRole("search")).toBeNull();
+    });
   });
 });

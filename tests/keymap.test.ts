@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildKeymap, parseChord, shortcutAction } from "@/keymap";
+import {
+  buildKeymap,
+  isPaneCommand,
+  parseChord,
+  shortcutAction,
+} from "@/keymap";
 import type { Keybindings } from "@/services/tauriApi";
 
 /** 既定の割り当て (バックエンドの `Keybindings::default` と同じ). */
@@ -12,6 +17,9 @@ const DEFAULTS: Keybindings = {
   prevTab: "Mod+PageUp",
   moveTabNext: "Mod+Shift+PageDown",
   moveTabPrev: "Mod+Shift+PageUp",
+  find: "Mod+Shift+F",
+  copy: "Mod+Shift+C",
+  paste: "Mod+Shift+V",
 };
 
 type Mods = Partial<{
@@ -92,13 +100,13 @@ describe("buildKeymap", () => {
   it("既定の割り当ては、すべて解釈できる", () => {
     const keymap = buildKeymap(DEFAULTS);
     expect(keymap.errors).toEqual([]);
-    expect(keymap.entries).toHaveLength(8);
+    expect(keymap.entries).toHaveLength(11);
   });
 
   it("空の文字列の割り当ては、外す (理由は出さない)", () => {
     const keymap = buildKeymap({ ...DEFAULTS, newTab: "" });
     expect(keymap.errors).toEqual([]);
-    expect(keymap.entries).toHaveLength(7);
+    expect(keymap.entries).toHaveLength(10);
     expect(
       shortcutAction(key("KeyT", { ctrlKey: true, shiftKey: true }), keymap),
     ).toBeNull();
@@ -106,7 +114,7 @@ describe("buildKeymap", () => {
 
   it("解釈できない割り当ては、外して、理由を返す", () => {
     const keymap = buildKeymap({ ...DEFAULTS, newTab: "Mod+Foo" });
-    expect(keymap.entries).toHaveLength(7);
+    expect(keymap.entries).toHaveLength(10);
     expect(keymap.errors).toEqual([
       "キーの割り当て newTab (Mod+Foo): キーの名前が分からない: Foo",
     ]);
@@ -114,7 +122,7 @@ describe("buildKeymap", () => {
 
   it("同じキーを別の操作に割り当てたら、あとの方を外して、理由を返す", () => {
     const keymap = buildKeymap({ ...DEFAULTS, closePane: "Mod+Shift+T" });
-    expect(keymap.entries).toHaveLength(7);
+    expect(keymap.entries).toHaveLength(10);
     expect(keymap.errors).toEqual([
       "キーの割り当て closePane (Mod+Shift+T): newTab と同じキー",
     ]);
@@ -168,6 +176,12 @@ describe("shortcutAction", () => {
     });
   });
 
+  it("Ctrl+Shift+F/C/V は、画面に届ける操作", () => {
+    expect(shortcutAction(key("KeyF", m), keymap)).toEqual({ type: "find" });
+    expect(shortcutAction(key("KeyC", m), keymap)).toEqual({ type: "copy" });
+    expect(shortcutAction(key("KeyV", m), keymap)).toEqual({ type: "paste" });
+  });
+
   it("割り当てていないキーは null", () => {
     expect(shortcutAction(key("KeyT"), keymap)).toBeNull();
     expect(shortcutAction(key("KeyX", m), keymap)).toBeNull();
@@ -208,5 +222,15 @@ describe("shortcutAction", () => {
   it("割り当てを変えたら、古いキーは効かない", () => {
     const custom = buildKeymap({ ...DEFAULTS, newTab: "Ctrl+T" });
     expect(shortcutAction(key("KeyT", m), custom)).toBeNull();
+  });
+});
+
+describe("isPaneCommand", () => {
+  it("画面に届ける操作だけを、true にする", () => {
+    expect(isPaneCommand({ type: "find" })).toBe(true);
+    expect(isPaneCommand({ type: "copy" })).toBe(true);
+    expect(isPaneCommand({ type: "paste" })).toBe(true);
+    expect(isPaneCommand({ type: "newTab" })).toBe(false);
+    expect(isPaneCommand({ type: "split", direction: "row" })).toBe(false);
   });
 });

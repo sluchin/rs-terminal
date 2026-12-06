@@ -11,6 +11,8 @@
     "allow-write-pty",
     "allow-resize-pty",
     "allow-stop-pty",
-    "allow-load-config"
+    "allow-load-config",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text"
   ]
 }

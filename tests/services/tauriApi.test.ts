@@ -1,19 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke, listen } = vi.hoisted(() => ({
+const { invoke, listen, readText, writeText } = vi.hoisted(() => ({
   invoke: vi.fn(),
   listen: vi.fn(),
+  readText: vi.fn(),
+  writeText: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  readText,
+  writeText,
+}));
 
 import {
   loadConfig,
   onPtyExit,
   onPtyOutput,
+  readClipboard,
   resizePty,
   startPty,
   stopPty,
+  writeClipboard,
   writePty,
 } from "@/services/tauriApi";
 
@@ -21,6 +29,17 @@ describe("tauriApi", () => {
   beforeEach(() => {
     invoke.mockReset().mockResolvedValue(undefined);
     listen.mockReset();
+  });
+
+  it("writeClipboard はクリップボードへ書く", async () => {
+    writeText.mockResolvedValue(undefined);
+    await writeClipboard("abc");
+    expect(writeText).toHaveBeenCalledWith("abc");
+  });
+
+  it("readClipboard はクリップボードを読む", async () => {
+    readText.mockResolvedValue("pasted");
+    expect(await readClipboard()).toBe("pasted");
   });
 
   it("loadConfig は load_config を呼んで、結果を返す", async () => {

@@ -1,8 +1,18 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/TerminalView", () => ({
-  default: ({
+const handles = vi.hoisted(() => ({
+  /** false なら、端末は処理を登録しない. */
+  register: true,
+  find: vi.fn(),
+  copy: vi.fn(),
+  paste: vi.fn(),
+}));
+
+vi.mock("@/components/TerminalView", async () => {
+  const { useContext, useEffect } = await import("react");
+  const { PaneRegistryContext } = await import("@/paneRegistry");
+  const MockTerminalView = ({
     id,
     active,
     onExit,
@@ -10,10 +20,30 @@ vi.mock("@/components/TerminalView", () => ({
     id: number;
     active: boolean;
     onExit: () => void;
-  }) => (
-    <button data-testid={`term-${id}`} data-active={active} onClick={onExit} />
-  ),
-}));
+  }) => {
+    const registry = useContext(PaneRegistryContext);
+    useEffect(() => {
+      // 選んでいる画面だけが、処理を持つ (どの画面に届いたかを、見分けるため)
+      if (!active || !handles.register) return;
+      registry?.set(id, {
+        find: () => handles.find(id),
+        copy: async () => handles.copy(id),
+        paste: async () => handles.paste(id),
+      });
+      return () => {
+        registry?.delete(id);
+      };
+    }, [registry, id, active]);
+    return (
+      <button
+        data-testid={`term-${id}`}
+        data-active={active}
+        onClick={onExit}
+      />
+    );
+  };
+  return { default: MockTerminalView };
+});
 
 vi.mock("@/services/tauriApi", () => ({ loadConfig: vi.fn() }));
 
@@ -29,11 +59,15 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   prevTab: "Mod+PageUp",
   moveTabNext: "Mod+Shift+PageDown",
   moveTabPrev: "Mod+Shift+PageUp",
+  find: "Mod+Shift+F",
+  copy: "Mod+Shift+C",
+  paste: "Mod+Shift+V",
 };
 
 const config: Config = {
   fontFamily: "monospace",
   fontSize: 14,
+  scrollback: 10000,
   background: "#181a20",
   foreground: "#e6e6e6",
   shell: null,
@@ -58,11 +92,19 @@ async function renderApp(
   await act(async () => {});
 }
 
+/** 端末の ID (テスト用の部品の data-testid から). */
+const paneId = (el: HTMLElement) =>
+  Number((el.dataset.testid as string).replace("term-", ""));
 const terms = () => screen.getAllByTestId(/^term-/);
 const ctrlShift = (code: string) =>
   fireEvent.keyDown(window, { code, ctrlKey: true, shiftKey: true });
 
 describe("App", () => {
+  beforeEach(() => {
+    handles.register = true;
+    vi.clearAllMocks();
+  });
+
   it("設定を読み込むまでは、何も表示しない", () => {
     vi.mocked(loadConfig).mockReturnValue(new Promise(() => {}));
     const { container } = render(<App />);
@@ -110,6 +152,31 @@ describe("App", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("設定ファイルの書式が正しくない");
     expect(alert).toHaveTextContent("newTab");
+  });
+
+  it("検索、コピー、貼り付けのキーは、選んでいる画面へ届ける", async () => {
+    await renderApp();
+    const id = paneId(terms()[0]);
+    ctrlShift("KeyF");
+    ctrlShift("KeyC");
+    ctrlShift("KeyV");
+    expect(handles.find).toHaveBeenCalledWith(id);
+    expect(handles.copy).toHaveBeenCalledWith(id);
+    expect(handles.paste).toHaveBeenCalledWith(id);
+  });
+
+  it("画面を分けたら、新しく選んだ画面へ届ける", async () => {
+    await renderApp();
+    ctrlShift("KeyE");
+    ctrlShift("KeyF");
+    expect(handles.find).toHaveBeenLastCalledWith(paneId(terms()[1]));
+  });
+
+  it("処理を登録していない画面には、何も届けない", async () => {
+    handles.register = false;
+    await renderApp();
+    ctrlShift("KeyF");
+    expect(handles.find).not.toHaveBeenCalled();
   });
 
   it("設定の読み込みが失敗したら、その旨を表示する", async () => {

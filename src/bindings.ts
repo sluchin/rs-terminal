@@ -104,6 +104,8 @@ export type Config_Deserialize = {
 	fontFamily?: string,
 	/**  端末の文字の大きさ (px). [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に収める. */
 	fontSize?: number,
+	/**  スクロールバック (画面から流れた行を, さかのぼって見られる行数). 0 から [`MAX_SCROLLBACK`] に収める. */
+	scrollback?: number,
 	/**  端末の背景の色 (CSS の色). */
 	background?: string,
 	/**  端末の文字の色 (CSS の色). */
@@ -124,6 +126,8 @@ export type Config_Serialize = {
 	fontFamily: string,
 	/**  端末の文字の大きさ (px). [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に収める. */
 	fontSize: number,
+	/**  スクロールバック (画面から流れた行を, さかのぼって見られる行数). 0 から [`MAX_SCROLLBACK`] に収める. */
+	scrollback: number,
 	/**  端末の背景の色 (CSS の色). */
 	background: string,
 	/**  端末の文字の色 (CSS の色). */
@@ -167,6 +171,12 @@ export type Keybindings_Deserialize = {
 	moveTabNext?: string,
 	/**  タブを左へ動かす. */
 	moveTabPrev?: string,
+	/**  いまの画面で, 文字列を検索する. */
+	find?: string,
+	/**  いまの画面の, 選んだ文字列をコピーする. */
+	copy?: string,
+	/**  クリップボードの文字列を, いまの画面へ貼り付ける. */
+	paste?: string,
 };
 
 /**
@@ -191,5 +201,11 @@ export type Keybindings_Serialize = {
 	moveTabNext: string,
 	/**  タブを左へ動かす. */
 	moveTabPrev: string,
+	/**  いまの画面で, 文字列を検索する. */
+	find: string,
+	/**  いまの画面の, 選んだ文字列をコピーする. */
+	copy: string,
+	/**  クリップボードの文字列を, いまの画面へ貼り付ける. */
+	paste: string,
 };
 

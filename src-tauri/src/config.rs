@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 pub const MIN_FONT_SIZE: u16 = 6;
 /// 文字の大きさ (px) の上限.
 pub const MAX_FONT_SIZE: u16 = 72;
+/// スクロールバックの行数の上限. 大きすぎると, 端末ごとに, 多くのメモリを使う.
+pub const MAX_SCROLLBACK: u32 = 100_000;
 
 /// キーの割り当て. 値は, 修飾キーとキーを `+` でつないだ文字列 (例: `Mod+Shift+T`). 空の文字列なら, 割り当てない.
 ///
@@ -34,6 +36,12 @@ pub struct Keybindings {
     pub move_tab_next: String,
     /// タブを左へ動かす.
     pub move_tab_prev: String,
+    /// いまの画面で, 文字列を検索する.
+    pub find: String,
+    /// いまの画面の, 選んだ文字列をコピーする.
+    pub copy: String,
+    /// クリップボードの文字列を, いまの画面へ貼り付ける.
+    pub paste: String,
 }
 
 impl Default for Keybindings {
@@ -47,6 +55,9 @@ impl Default for Keybindings {
             prev_tab: "Mod+PageUp".to_string(),
             move_tab_next: "Mod+Shift+PageDown".to_string(),
             move_tab_prev: "Mod+Shift+PageUp".to_string(),
+            find: "Mod+Shift+F".to_string(),
+            copy: "Mod+Shift+C".to_string(),
+            paste: "Mod+Shift+V".to_string(),
         }
     }
 }
@@ -59,6 +70,8 @@ pub struct Config {
     pub font_family: String,
     /// 端末の文字の大きさ (px). [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に収める.
     pub font_size: u16,
+    /// スクロールバック (画面から流れた行を, さかのぼって見られる行数). 0 から [`MAX_SCROLLBACK`] に収める.
+    pub scrollback: u32,
     /// 端末の背景の色 (CSS の色).
     pub background: String,
     /// 端末の文字の色 (CSS の色).
@@ -78,6 +91,7 @@ impl Default for Config {
         Self {
             font_family: "Menlo, Consolas, 'DejaVu Sans Mono', monospace".to_string(),
             font_size: 14,
+            scrollback: 10_000,
             background: "#181a20".to_string(),
             foreground: "#e6e6e6".to_string(),
             shell: None,
@@ -93,9 +107,10 @@ impl Config {
     ///
     /// # Returns
     ///
-    /// 文字の大きさを [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に収め, 空のシェルを「無い」にした設定.
+    /// 文字の大きさを [`MIN_FONT_SIZE`] から [`MAX_FONT_SIZE`] に, スクロールバックを [`MAX_SCROLLBACK`] 以下に収め, 空のシェルを「無い」にした設定.
     pub fn sanitized(mut self) -> Self {
         self.font_size = self.font_size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
+        self.scrollback = self.scrollback.min(MAX_SCROLLBACK);
         self.shell = self.shell.filter(|shell| !shell.is_empty());
         self.cwd = self.cwd.filter(|cwd| !cwd.is_empty());
         self

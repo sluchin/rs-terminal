@@ -1,15 +1,26 @@
-import { useContext, useEffect, useRef, type ReactElement } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import log from "loglevel";
 import { ConfigContext } from "@/configContext";
+import { PaneRegistryContext } from "@/paneRegistry";
 import type { Config } from "@/services/tauriApi";
 import {
   onPtyExit,
   onPtyOutput,
+  readClipboard,
   resizePty,
   startPty,
   stopPty,
+  writeClipboard,
   writePty,
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
@@ -28,6 +39,8 @@ export interface TerminalViewProps {
  * 端末 (xterm.js) を表示して, バックエンドの疑似端末とつなぐコンポーネント.
  *
  * 文字のフォントと大きさ、配色は、設定 ({@link ConfigContext}) に従う.
+ * 検索の入力欄を持つ (キー操作の `find` で開く. Enter で次, Shift+Enter で前, Esc で閉じる).
+ * 選んだ文字列のコピーと貼り付けは, キー操作 (`copy`, `paste`) で行う.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
  * 表示の大きさが変わったら, 端末と疑似端末の大きさを合わせる.
  * 消えるときに, 疑似端末を終了する.
@@ -42,7 +55,14 @@ export default function TerminalView({
 }: TerminalViewProps): ReactElement {
   // 設定を読み込んだあとにだけ表示する (App が保証する)
   const config = useContext(ConfigContext) as Config;
+  const registry = useContext(PaneRegistryContext);
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<SearchAddon | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  // 検索を開く操作の回数. 開いたままでも, 入力欄にフォーカスを戻すために数える.
+  const [findRequests, setFindRequests] = useState(0);
   const terminalRef = useRef<Terminal | null>(null);
   const onExitRef = useRef(onExit);
 
@@ -55,14 +75,31 @@ export default function TerminalView({
     const terminal = new Terminal({
       fontFamily: config.fontFamily,
       fontSize: config.fontSize,
+      scrollback: config.scrollback,
       theme: { background: config.background, foreground: config.foreground },
       cursorBlink: true,
     });
     const fit = new FitAddon();
     terminal.loadAddon(fit);
+    const search = new SearchAddon();
+    terminal.loadAddon(search);
+    searchRef.current = search;
     terminal.open(container);
     fit.fit();
     terminalRef.current = terminal;
+    registry?.set(id, {
+      find: () => {
+        setSearching(true);
+        setFindRequests((count) => count + 1);
+      },
+      copy: async () => {
+        const text = terminal.getSelection();
+        if (text !== "") await writeClipboard(text);
+      },
+      paste: async () => {
+        terminal.paste(await readClipboard());
+      },
+    });
 
     // 開発時の StrictMode では, 作成と破棄が続けて起きる. 破棄のあとに届いた結果は捨てる.
     let disposed = false;
@@ -104,17 +141,80 @@ export default function TerminalView({
     return () => {
       disposed = true;
       terminalRef.current = null;
+      searchRef.current = null;
+      registry?.delete(id);
       observer.disconnect();
       input.dispose();
       unlisteners.forEach((unlisten) => unlisten());
       stopPty(id).catch((e) => log.debug("stop_pty failed", e));
       terminal.dispose();
     };
-  }, [id, config]);
+  }, [id, config, registry]);
 
   useEffect(() => {
     if (active) terminalRef.current?.focus();
   }, [active]);
 
-  return <div ref={containerRef} className="terminal-view" />;
+  useEffect(() => {
+    if (findRequests > 0) {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }
+  }, [findRequests]);
+
+  const closeSearch = (): void => {
+    setSearching(false);
+    searchRef.current?.clearDecorations();
+    terminalRef.current?.focus();
+  };
+
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === "Escape") {
+      closeSearch();
+    } else if (event.key === "Enter" && query !== "") {
+      if (event.shiftKey) searchRef.current?.findPrevious(query);
+      else searchRef.current?.findNext(query);
+    }
+  };
+
+  return (
+    <div className="terminal-wrapper">
+      <div ref={containerRef} className="terminal-view" />
+      {searching && (
+        <div className="search-bar" role="search">
+          <input
+            ref={searchInputRef}
+            aria-label="検索"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (event.target.value !== "") {
+                searchRef.current?.findNext(event.target.value, {
+                  incremental: true,
+                });
+              }
+            }}
+            onKeyDown={onSearchKeyDown}
+          />
+          <button
+            aria-label="前を検索"
+            disabled={query === ""}
+            onClick={() => searchRef.current?.findPrevious(query)}
+          >
+            ↑
+          </button>
+          <button
+            aria-label="次を検索"
+            disabled={query === ""}
+            onClick={() => searchRef.current?.findNext(query)}
+          >
+            ↓
+          </button>
+          <button aria-label="検索を閉じる" onClick={closeSearch}>
+            ×
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

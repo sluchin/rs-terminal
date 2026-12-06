@@ -18,6 +18,9 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 - 画面ごとに、ログインシェル (環境変数 `SHELL`) を起動する。
 - キー入力をシェルへ送り、シェルの出力を表示する。
 - ウィンドウの大きさに、端末と疑似端末の大きさを合わせる。
+- スクロールバック (さかのぼって見られる行数) を設定できる。
+- 画面の中の文字列を検索できる。
+- マウスで選んだ文字列を、コピーできる。クリップボードの文字列を、貼り付けられる。
 - シェルが終了したら、その画面を閉じる。最後の画面が閉じたら、新しいタブを開く。
 
 ### キー操作 (既定)
@@ -30,6 +33,9 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 | `Ctrl+Shift+O` | いまの画面を上下に分ける |
 | `Ctrl+PageDown` / `Ctrl+PageUp` | 次のタブ / 前のタブ |
 | `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` | タブを右へ / 左へ動かす |
+| `Ctrl+Shift+F` | いまの画面で検索する (`Enter` で次、`Shift+Enter` で前、`Esc` で閉じる) |
+| `Ctrl+Shift+C` | 選んだ文字列をコピーする |
+| `Ctrl+Shift+V` | クリップボードの文字列を貼り付ける |
 
 macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは、設定の `keybindings` で変えられます (下の「設定」)。
 
@@ -47,6 +53,7 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 {
   "fontFamily": "JetBrains Mono, monospace",
   "fontSize": 15,
+  "scrollback": 20000,
   "background": "#1e1e2e",
   "foreground": "#cdd6f4",
   "shell": "/bin/zsh",
@@ -63,6 +70,7 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 | :--- | :--- | :--- |
 | `fontFamily` | 端末のフォント (CSS の `font-family` の書き方) | `Menlo, Consolas, 'DejaVu Sans Mono', monospace` |
 | `fontSize` | 文字の大きさ (px)。6 から 72 に収める | `14` |
+| `scrollback` | スクロールバックの行数。0 から 100000 に収める。画面ごとに、この行数ぶんのメモリを使う | `10000` |
 | `background` | 背景の色 (CSS の色) | `#181a20` |
 | `foreground` | 文字の色 (CSS の色) | `#e6e6e6` |
 | `shell` | 起動するシェル | 環境変数 `SHELL` (Windows では `COMSPEC`) |
@@ -84,6 +92,9 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 | `prevTab` | 前のタブへ移る | `Mod+PageUp` |
 | `moveTabNext` | タブを右へ動かす | `Mod+Shift+PageDown` |
 | `moveTabPrev` | タブを左へ動かす | `Mod+Shift+PageUp` |
+| `find` | いまの画面で検索する | `Mod+Shift+F` |
+| `copy` | 選んだ文字列をコピーする | `Mod+Shift+C` |
+| `paste` | クリップボードの文字列を貼り付ける | `Mod+Shift+V` |
 
 - 修飾キーは `Mod` (Ctrl か Cmd のどちらか)、`Ctrl`、`Cmd` (`Meta` と `Super` も可)、`Alt` (`Option` も可)、`Shift` です。最後が、キーの名前です。
 - キーの名前は、英字、数字、`F1` から `F12`、`PageUp`、`PageDown`、`Home`、`End`、`Tab`、`Enter`、`Space`、`Backspace`、`Delete`、`Insert`、`Up`、`Down`、`Left`、`Right` です。

@@ -9,8 +9,9 @@ import log from "loglevel";
 import PaneTree from "@/components/PaneTree";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
-import { buildKeymap, shortcutAction } from "@/keymap";
-import { createLayoutState, layoutReducer } from "@/layout";
+import { buildKeymap, isPaneCommand, shortcutAction } from "@/keymap";
+import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
+import { createLayoutState, layoutReducer, type Tab } from "@/layout";
 import { loadConfig, type ConfigResult } from "@/services/tauriApi";
 
 /**
@@ -31,6 +32,8 @@ export default function App(): ReactElement | null {
   const [loaded, setLoaded] = useState<ConfigResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  // 端末が登録する, 画面ごとの処理 (コピー, 貼り付け, 検索). 作り直さない.
+  const [registry] = useState<PaneRegistry>(() => new Map());
 
   useEffect(() => {
     loadConfig()
@@ -54,12 +57,18 @@ export default function App(): ReactElement | null {
       if (action) {
         event.preventDefault();
         event.stopPropagation();
-        dispatch(action);
+        if (isPaneCommand(action)) {
+          // 選んでいる画面だけに届ける. 非同期の失敗 (クリップボードなど) は, 端末が記録する.
+          const tab = state.tabs.find((t) => t.id === state.activeTabId) as Tab;
+          void registry.get(tab.activePane)?.[action.type]();
+        } else {
+          dispatch(action);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [keymap]);
+  }, [keymap, state, registry]);
 
   if (failure !== null) {
     return (
@@ -79,52 +88,54 @@ export default function App(): ReactElement | null {
 
   return (
     <ConfigContext.Provider value={loaded.config}>
-      <main className="app" style={{ background: loaded.config.background }}>
-        {messages.length > 0 && !dismissed && (
-          <div role="alert" className="config-error">
-            <div>
-              {messages.map((message) => (
-                <div key={message}>{message}</div>
-              ))}
+      <PaneRegistryContext.Provider value={registry}>
+        <main className="app" style={{ background: loaded.config.background }}>
+          {messages.length > 0 && !dismissed && (
+            <div role="alert" className="config-error">
+              <div>
+                {messages.map((message) => (
+                  <div key={message}>{message}</div>
+                ))}
+              </div>
+              <button onClick={() => setDismissed(true)}>閉じる</button>
             </div>
-            <button onClick={() => setDismissed(true)}>閉じる</button>
+          )}
+          <TabBar
+            tabIds={state.tabs.map((tab) => tab.id)}
+            activeId={state.activeTabId}
+            onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
+            onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
+            onNew={() => dispatch({ type: "newTab" })}
+            onMove={(tabId, toIndex) =>
+              dispatch({ type: "moveTab", tabId, toIndex })
+            }
+          />
+          <div className="tab-panels">
+            {state.tabs.map((tab) => (
+              <div
+                key={tab.id}
+                className={
+                  tab.id === state.activeTabId
+                    ? "tab-panel tab-panel-active"
+                    : "tab-panel"
+                }
+              >
+                <PaneTree
+                  node={tab.root}
+                  activePane={
+                    tab.id === state.activeTabId ? tab.activePane : null
+                  }
+                  onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
+                  onExit={(paneId) => dispatch({ type: "closePane", paneId })}
+                  onResize={(path, ratio) =>
+                    dispatch({ type: "resize", tabId: tab.id, path, ratio })
+                  }
+                />
+              </div>
+            ))}
           </div>
-        )}
-        <TabBar
-          tabIds={state.tabs.map((tab) => tab.id)}
-          activeId={state.activeTabId}
-          onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
-          onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
-          onNew={() => dispatch({ type: "newTab" })}
-          onMove={(tabId, toIndex) =>
-            dispatch({ type: "moveTab", tabId, toIndex })
-          }
-        />
-        <div className="tab-panels">
-          {state.tabs.map((tab) => (
-            <div
-              key={tab.id}
-              className={
-                tab.id === state.activeTabId
-                  ? "tab-panel tab-panel-active"
-                  : "tab-panel"
-              }
-            >
-              <PaneTree
-                node={tab.root}
-                activePane={
-                  tab.id === state.activeTabId ? tab.activePane : null
-                }
-                onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
-                onExit={(paneId) => dispatch({ type: "closePane", paneId })}
-                onResize={(path, ratio) =>
-                  dispatch({ type: "resize", tabId: tab.id, path, ratio })
-                }
-              />
-            </div>
-          ))}
-        </div>
-      </main>
+        </main>
+      </PaneRegistryContext.Provider>
     </ConfigContext.Provider>
   );
 }

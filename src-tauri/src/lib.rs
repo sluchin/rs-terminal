@@ -50,6 +50,7 @@ pub fn run() {
     log::info!("起動: rsterminal {}", env!("CARGO_PKG_VERSION"));
     let specta = specta_builder();
     tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(pty::PtyState::default())
         .manage(config::ConfigPath::default_location())
         .invoke_handler(specta.invoke_handler())
