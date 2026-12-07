@@ -15,6 +15,8 @@
 
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+
 /// `shell` に書ける, MinGW 系のシェルの名前 (`mingw` は, 見つかったものから選ぶ別名).
 pub const MINGW_NAMES: [&str; 6] = [
     "mingw",
@@ -204,4 +206,47 @@ fn plain(program: &str, args: &[String]) -> Shell {
         args: args.to_vec(),
         env: Vec::new(),
     }
+}
+
+/// 新しいタブで選べるシェルの 1 つ (右クリックのメニューに出す).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct ShellChoice {
+    /// `start_pty` に渡す値 (`cmd.exe`, `git-bash` など. [`resolve`] が解釈する).
+    pub value: String,
+    /// メニューに出す名前.
+    pub label: String,
+}
+
+/// 新しいタブで選べるシェルの一覧を作ります.
+///
+/// Windows は, `cmd.exe` と, 見つかった MinGW 系の bash です. ほかの OS は, 選ぶ余地がないので, 空です.
+///
+/// # Arguments
+///
+/// * `windows` - Windows か.
+/// * `detected` - 見つかった MinGW 系の bash.
+///
+/// # Returns
+///
+/// 選べるシェル (メニューに出す順).
+pub fn choices(windows: bool, detected: &[MingwShell]) -> Vec<ShellChoice> {
+    if !windows {
+        return Vec::new();
+    }
+    let label = |name: &str| match name {
+        "msys2" => "MSYS2",
+        "mingw64" => "MSYS2 MinGW64",
+        "ucrt64" => "MSYS2 UCRT64",
+        "git-bash" => "Git Bash",
+        _ => "MinGW (MSYS 1.0)",
+    };
+    let mut list = vec![ShellChoice {
+        value: "cmd.exe".to_string(),
+        label: "cmd.exe".to_string(),
+    }];
+    list.extend(detected.iter().map(|shell| ShellChoice {
+        value: shell.name.to_string(),
+        label: label(shell.name).to_string(),
+    }));
+    list
 }

@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactElement,
+} from "react";
+import ContextMenu from "@/components/ContextMenu";
+import type { ShellChoice } from "@/services/tauriApi";
 
 /** ドラッグを始めたとみなす, マウスの動き (px). これより小さい動きは, クリックとして扱う. */
 const DRAG_THRESHOLD_PX = 5;
@@ -37,10 +45,18 @@ interface Drag {
   over: number;
 }
 
+/** 表示するタブ. */
+export interface TabItem {
+  /** タブの ID. */
+  id: number;
+  /** 名前の番号 (「端末 1」の 1). 動かしても変わらない. */
+  serial: number;
+}
+
 /** {@link TabBar} の引数. */
 export interface TabBarProps {
-  /** タブの ID を, 並べた順に. */
-  tabIds: number[];
+  /** タブを, 並べた順に. */
+  tabs: TabItem[];
   /** 選んでいるタブの ID. */
   activeId: number;
   /** タブを選んだときに呼ぶ. */
@@ -49,6 +65,10 @@ export interface TabBarProps {
   onClose: (id: number) => void;
   /** 新しいタブを作るときに呼ぶ. */
   onNew: () => void;
+  /** 右クリックのメニューで, シェルを選んで新しいタブを作るときに, 選んだシェルの値で呼ぶ. */
+  onNewWithShell: (shell: string) => void;
+  /** 右クリックのメニューに出すシェル. 空なら, メニューを出さない. */
+  shells: ShellChoice[];
   /** タブをドラッグして, 別のタブの位置で放したときに, 動かすタブの ID と動かした先の位置で呼ぶ. */
   onMove: (id: number, toIndex: number) => void;
 }
@@ -63,14 +83,17 @@ export interface TabBarProps {
  * @returns タブの列を表す要素.
  */
 export default function TabBar({
-  tabIds,
+  tabs: items,
   activeId,
   onSelect,
   onClose,
   onNew,
+  onNewWithShell,
+  shells,
   onMove,
 }: TabBarProps): ReactElement {
   const tabs = useRef<(HTMLDivElement | null)[]>([]);
+  const tabIds = items.map((item) => item.id);
   // ドラッグの状態. イベントの関数から最新の値を読むために ref にも持ち, 見た目のために state にも持つ.
   const dragRef = useRef<Drag | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -79,6 +102,15 @@ export default function TabBar({
     onMoveRef.current = onMove;
   }, [onMove]);
   const dragging = drag !== null;
+  // 右クリックのメニューを出す位置.
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
+  /** 右クリックで, シェルを選ぶメニューを出す. 選べるシェルが無ければ, OS 標準のメニューのままにする. */
+  const openMenu = (event: ReactMouseEvent): void => {
+    if (shells.length === 0) return;
+    event.preventDefault();
+    setMenu({ x: event.clientX, y: event.clientY });
+  };
 
   const update = (next: Drag | null): void => {
     dragRef.current = next;
@@ -116,7 +148,7 @@ export default function TabBar({
 
   return (
     <div className="tab-bar" role="tablist">
-      {tabIds.map((id, index) => (
+      {items.map(({ id, serial }, index) => (
         <div
           key={id}
           ref={(element) => {
@@ -127,6 +159,7 @@ export default function TabBar({
             drag?.active === true && drag.id === id,
             drag?.active === true && drag.id !== id && drag.over === index,
           )}
+          onContextMenu={openMenu}
           onMouseDown={(event) => {
             // 左ボタンで, 閉じるボタン以外から始めたときだけ, ドラッグの候補にする.
             if (
@@ -144,10 +177,10 @@ export default function TabBar({
             className="tab-title"
             onClick={() => onSelect(id)}
           >
-            {`端末 ${index + 1}`}
+            {`端末 ${serial}`}
           </button>
           <button
-            aria-label={`端末 ${index + 1} を閉じる`}
+            aria-label={`端末 ${serial} を閉じる`}
             className="tab-close"
             onClick={() => onClose(id)}
           >
@@ -155,9 +188,25 @@ export default function TabBar({
           </button>
         </div>
       ))}
-      <button aria-label="新しいタブ" className="tab-new" onClick={onNew}>
+      <button
+        aria-label="新しいタブ"
+        className="tab-new"
+        onClick={onNew}
+        onContextMenu={openMenu}
+      >
         +
       </button>
+      {menu !== null && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={shells.map((shell) => ({
+            label: `${shell.label} で新しいタブ`,
+            onSelect: () => onNewWithShell(shell.value),
+          }))}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

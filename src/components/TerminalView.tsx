@@ -32,6 +32,8 @@ import "@xterm/xterm/css/xterm.css";
 export interface TerminalViewProps {
   /** 疑似端末の ID. 表示するあいだ, 変えない. */
   id: number;
+  /** この画面で使うシェル. 無ければ, 設定のシェル. 表示するあいだ, 変えない. */
+  shell?: string;
   /** キー入力を受ける画面か. そうなったら, 端末にフォーカスを移す. */
   active: boolean;
   /** 疑似端末の中のプロセスが終了したときに呼ぶ. */
@@ -53,6 +55,7 @@ export interface TerminalViewProps {
  */
 export default function TerminalView({
   id,
+  shell,
   active,
   onExit,
 }: TerminalViewProps): ReactElement {
@@ -146,7 +149,8 @@ export default function TerminalView({
     listening
       // 受け取りの登録が終わる前に消えたときは, 起動しない (起動しても, 止める者がいない).
       .then(() => {
-        if (!disposed) return startPty(id, terminal.rows, terminal.cols);
+        if (!disposed)
+          return startPty(id, terminal.rows, terminal.cols, shell ?? null);
       })
       .catch((e) => {
         log.error("start_pty failed", e);
@@ -175,7 +179,7 @@ export default function TerminalView({
       stopPty(id).catch((e) => log.debug("stop_pty failed", e));
       terminal.dispose();
     };
-  }, [id, registry]);
+  }, [id, shell, registry]);
 
   // 表示の設定を直したら、動いているシェルはそのままで、見た目だけ変える.
   useEffect(() => {

@@ -1,16 +1,18 @@
 import {
   commands,
+  type ShellChoice,
   type FrontendLogEntry,
   type Config_Serialize,
   type ConfigResult_Serialize,
   type Keybindings_Serialize,
 } from "@/bindings";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 /** 設定 (`config.json`). */
 export type Config = Config_Serialize;
-export type { FrontendLogEntry, LogLevel } from "@/bindings";
+export type { FrontendLogEntry, LogLevel, ShellChoice } from "@/bindings";
 
 /** キーの割り当て (設定の `keybindings`). */
 export type Keybindings = Keybindings_Serialize;
@@ -43,6 +45,13 @@ export async function logFrontendMessage(
 }
 
 /**
+ * アプリのウィンドウを閉じて, 終了する (最後の画面のシェルが終わったとき).
+ */
+export function quitApp(): Promise<void> {
+  return getCurrentWindow().close();
+}
+
+/**
  * クリップボードへ文字列を書く.
  *
  * @param text - 書く文字列.
@@ -66,13 +75,24 @@ export function readClipboard(): Promise<string> {
  * @param id - 疑似端末の ID.
  * @param rows - 行数.
  * @param cols - 桁数.
+ * @param shell - この画面で使うシェル (`listShells` が返した値). 省略したら, 設定のシェル.
  */
 export async function startPty(
   id: number,
   rows: number,
   cols: number,
+  shell: string | null = null,
 ): Promise<void> {
-  await commands.startPty(id, rows, cols);
+  await commands.startPty(id, rows, cols, shell);
+}
+
+/**
+ * 新しいタブで選べるシェルの一覧を返す (Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかは空).
+ *
+ * @returns 選べるシェル.
+ */
+export function listShells(): Promise<ShellChoice[]> {
+  return commands.listShells();
 }
 
 /**

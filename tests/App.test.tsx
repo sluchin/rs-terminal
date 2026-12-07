@@ -45,10 +45,20 @@ vi.mock("@/components/TerminalView", async () => {
   return { default: MockTerminalView };
 });
 
-vi.mock("@/services/tauriApi", () => ({ loadConfig: vi.fn() }));
+vi.mock("@/services/tauriApi", () => ({
+  listShells: vi.fn(),
+  loadConfig: vi.fn(),
+  quitApp: vi.fn(),
+}));
 
 import App from "@/App";
-import { loadConfig, type Config, type Keybindings } from "@/services/tauriApi";
+import {
+  listShells,
+  loadConfig,
+  quitApp,
+  type Config,
+  type Keybindings,
+} from "@/services/tauriApi";
 
 const DEFAULT_KEYBINDINGS: Keybindings = {
   newTab: "Mod+Shift+T",
@@ -103,6 +113,7 @@ describe("App", () => {
   beforeEach(() => {
     handles.register = true;
     vi.clearAllMocks();
+    vi.mocked(listShells).mockResolvedValue([]);
   });
 
   it("設定を読み込むまでは、何も表示しない", () => {
@@ -306,6 +317,53 @@ describe("App", () => {
     expect(terms()).toHaveLength(1);
   });
 
+  it("タブを右クリックして、シェルを選ぶと、そのシェルの新しいタブを作る", async () => {
+    vi.mocked(listShells).mockResolvedValue([
+      { value: "cmd.exe", label: "cmd.exe" },
+      { value: "git-bash", label: "Git Bash" },
+    ]);
+    await renderApp();
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.click(screen.getByText("Git Bash で新しいタブ"));
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(screen.getAllByRole("tab")[1]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("シェルの一覧を取れなくても、記録するだけで、画面は使える", async () => {
+    vi.mocked(listShells).mockRejectedValue(new Error("no list"));
+    await renderApp();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("最後の 1 つの画面の端末が終了したら、ウィンドウを閉じて終了する", async () => {
+    vi.mocked(quitApp).mockResolvedValue(undefined);
+    await renderApp();
+    fireEvent.click(terms()[0]);
+    expect(quitApp).toHaveBeenCalledOnce();
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("タブが 2 つあれば、片方の端末が終了しても、終了しない", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    fireEvent.click(terms()[1]);
+    expect(quitApp).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+
+  it("ウィンドウを閉じられなかったら、記録するだけで、画面は残す", async () => {
+    vi.mocked(quitApp).mockRejectedValue(new Error("denied"));
+    await renderApp();
+    fireEvent.click(terms()[0]);
+    await vi.waitFor(() => expect(quitApp).toHaveBeenCalled());
+    expect(terms()).toHaveLength(1);
+  });
+
   it("画面を押すと、その画面を選ぶ", async () => {
     await renderApp();
     ctrlShift("KeyE");
@@ -380,7 +438,11 @@ describe("App", () => {
     fireEvent.mouseDown(second, { clientX: 150, button: 0 });
     fireEvent.mouseMove(window, { clientX: 50 });
     fireEvent.mouseUp(window);
-    // 動かしたタブ (選んでいる方) が先頭になる
+    // 動かしたタブ (選んでいる方) が先頭になる. 名前は, 並びではなく, タブごとの番号のまま.
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "端末 2",
+      "端末 1",
+    ]);
     expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
       "aria-selected",
       "true",

@@ -3,7 +3,12 @@ export type Direction = "row" | "column";
 
 /** 分割した画面の木の節. 疑似端末を 1 つ表示する葉か, 2 つに分けた枝. */
 export type PaneNode =
-  | { kind: "leaf"; id: number }
+  | {
+      kind: "leaf";
+      id: number;
+      /** この画面で使うシェル (`list_shells` の値). 無ければ, 設定のシェル. */
+      shell?: string;
+    }
   | {
       kind: "split";
       direction: Direction;
@@ -21,6 +26,8 @@ export const DEFAULT_RATIO = 0.5;
 /** タブ. 分割した画面の木と, キー入力を受ける画面を持つ. */
 export interface Tab {
   id: number;
+  /** タブの名前の番号 (「端末 1」の 1). 作った順に振り, タブを動かしても変わらない. */
+  serial: number;
   root: PaneNode;
   /** キー入力を受ける画面 (葉) の ID. */
   activePane: number;
@@ -32,11 +39,13 @@ export interface LayoutState {
   activeTabId: number;
   /** 次に使う ID. タブと画面 (疑似端末) で, 共通の番号を使う. */
   nextId: number;
+  /** 次のタブに振る名前の番号. */
+  nextSerial: number;
 }
 
 /** 状態を変える操作. */
 export type LayoutAction =
-  | { type: "newTab" }
+  | { type: "newTab"; shell?: string }
   | { type: "closeTab"; tabId: number }
   | { type: "selectTab"; tabId: number }
   | { type: "cycleTab"; delta: number }
@@ -136,10 +145,14 @@ export function removeLeaf(node: PaneNode, id: number): PaneNode | null {
  * 新しいタブを 1 つ作る. 中には, 画面が 1 つある.
  *
  * @param id - タブの ID. 画面の ID は, `id + 1`.
+ * @param serial - タブの名前の番号.
+ * @param shell - 画面で使うシェル. 省略したら, 設定のシェル.
  * @returns 新しいタブ.
  */
-function createTab(id: number): Tab {
-  return { id, root: { kind: "leaf", id: id + 1 }, activePane: id + 1 };
+function createTab(id: number, serial: number, shell?: string): Tab {
+  const leaf: PaneNode = { kind: "leaf", id: id + 1 };
+  if (shell !== undefined) leaf.shell = shell;
+  return { id, serial, root: leaf, activePane: id + 1 };
 }
 
 /**
@@ -148,7 +161,7 @@ function createTab(id: number): Tab {
  * @returns 最初の状態.
  */
 export function createLayoutState(): LayoutState {
-  return { tabs: [createTab(1)], activeTabId: 1, nextId: 3 };
+  return { tabs: [createTab(1, 1)], activeTabId: 1, nextId: 3, nextSerial: 2 };
 }
 
 /**
@@ -173,8 +186,14 @@ function removeTabAt(state: LayoutState, index: number): LayoutState {
   const removed = state.tabs[index];
   const tabs = state.tabs.filter((_, i) => i !== index);
   if (tabs.length === 0) {
-    const fresh = createTab(state.nextId);
-    return { tabs: [fresh], activeTabId: fresh.id, nextId: state.nextId + 2 };
+    // 最後のタブを閉じたら, 名前の番号も 1 からやり直す.
+    const fresh = createTab(state.nextId, 1);
+    return {
+      tabs: [fresh],
+      activeTabId: fresh.id,
+      nextId: state.nextId + 2,
+      nextSerial: 2,
+    };
   }
   const activeTabId =
     removed.id === state.activeTabId
@@ -213,11 +232,12 @@ export function layoutReducer(
 ): LayoutState {
   switch (action.type) {
     case "newTab": {
-      const tab = createTab(state.nextId);
+      const tab = createTab(state.nextId, state.nextSerial, action.shell);
       return {
         tabs: [...state.tabs, tab],
         activeTabId: tab.id,
         nextId: state.nextId + 2,
+        nextSerial: state.nextSerial + 1,
       };
     }
     case "closeTab": {

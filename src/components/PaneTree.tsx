@@ -46,6 +46,7 @@ export default function PaneTree({
       >
         <TerminalView
           id={node.id}
+          shell={node.shell}
           active={active}
           onExit={() => onExit(node.id)}
         />

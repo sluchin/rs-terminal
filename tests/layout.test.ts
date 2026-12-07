@@ -93,6 +93,36 @@ describe("layoutReducer", () => {
     expect(state.nextId).toBe(initial.nextId + 2);
   });
 
+  it("タブの名前の番号は、作った順に振り、動かしても変わらない。最後のタブを閉じたら、1 からやり直す", () => {
+    let state = layoutReducer(initial, { type: "newTab" });
+    state = layoutReducer(state, { type: "newTab" });
+    expect(state.tabs.map((tab) => tab.serial)).toEqual([1, 2, 3]);
+    state = layoutReducer(state, {
+      type: "moveTab",
+      tabId: state.tabs[2].id,
+      toIndex: 0,
+    });
+    expect(state.tabs.map((tab) => tab.serial)).toEqual([3, 1, 2]);
+    state = layoutReducer(state, { type: "closeTab", tabId: state.tabs[1].id });
+    state = layoutReducer(state, { type: "newTab" });
+    expect(state.tabs.map((tab) => tab.serial)).toEqual([3, 2, 4]);
+    for (const tab of [...state.tabs]) {
+      state = layoutReducer(state, { type: "closeTab", tabId: tab.id });
+    }
+    expect(state.tabs.map((tab) => tab.serial)).toEqual([1]);
+    expect(state.nextSerial).toBe(2);
+  });
+
+  it("newTab にシェルを渡すと、そのタブの画面が、そのシェルを持つ", () => {
+    const state = layoutReducer(initial, { type: "newTab", shell: "git-bash" });
+    expect(state.tabs[1].root).toEqual({
+      kind: "leaf",
+      id: state.tabs[1].id + 1,
+      shell: "git-bash",
+    });
+    expect(initial.tabs[0].root).not.toHaveProperty("shell");
+  });
+
   it("selectTab はタブを選ぶ。無いタブなら、変えない", () => {
     const two = layoutReducer(initial, { type: "newTab" });
     const first = layoutReducer(two, {

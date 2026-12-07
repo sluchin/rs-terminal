@@ -6,6 +6,7 @@
 /// 呼べるのは, `capabilities/default.json` で許可したコマンドだけです (書き忘れると, 実行時に拒否される).
 const COMMANDS: &[&str] = &[
     "start_pty",
+    "list_shells",
     "write_pty",
     "resize_pty",
     "stop_pty",

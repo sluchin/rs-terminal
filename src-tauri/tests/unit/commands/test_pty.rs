@@ -26,7 +26,7 @@ fn test_start_write_resize_and_stop() {
         let _ = exit_tx.send(event.payload().to_string());
     });
 
-    start_pty(handle.clone(), app.state(), app.state(), 7, 24, 80).expect("start");
+    start_pty(handle.clone(), app.state(), app.state(), 7, 24, 80, None).expect("start");
     resize_pty(app.state(), 7, 30, 100).expect("resize");
     write_pty(app.state(), 7, "echo rsterminal-marker\n".to_string()).expect("write");
     // シェルがエコーするので、出力のイベントが ID つきで届く
@@ -46,4 +46,63 @@ fn test_start_write_resize_and_stop() {
     assert_eq!(exit, r#"{"id":7}"#);
     stop_pty(app.state(), 7);
     assert!(write_pty(app.state(), 7, "x".to_string()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn test_start_pty_with_a_chosen_shell_ignores_the_configured_shell() {
+    let app = tauri::test::mock_app();
+    app.manage(PtyState::default());
+    let config_dir = tempfile::tempdir().expect("tempdir");
+    let config_file = config_dir.path().join("config.json");
+    // 設定のシェルは、存在しない. 選んだシェルが使われれば、起動できる.
+    std::fs::write(
+        &config_file,
+        r#"{ "shell": "/nonexistent/rsterminal-shell", "shellArgs": ["--bad"] }"#,
+    )
+    .expect("write config");
+    app.manage(ConfigPath(Some(config_file)));
+    let handle = app.handle().clone();
+    start_pty(
+        handle,
+        app.state(),
+        app.state(),
+        8,
+        24,
+        80,
+        Some("/bin/sh".to_string()),
+    )
+    .expect("start");
+    stop_pty(app.state(), 8);
+}
+
+#[test]
+fn test_start_pty_with_an_unknown_mingw_name_fails() {
+    let app = tauri::test::mock_app();
+    app.manage(PtyState::default());
+    app.manage(ConfigPath(None));
+    let handle = app.handle().clone();
+    let result = start_pty(
+        handle,
+        app.state(),
+        app.state(),
+        9,
+        24,
+        80,
+        Some("git-bash".to_string()),
+    );
+    // Windows 以外には, MinGW 系のシェルが無い
+    #[cfg(not(windows))]
+    assert!(result.expect_err("not found").contains("git-bash"));
+    #[cfg(windows)]
+    let _ = result;
+}
+
+#[test]
+fn test_list_shells_is_empty_except_on_windows() {
+    if !cfg!(windows) {
+        assert!(list_shells().is_empty());
+    } else {
+        assert_eq!(list_shells()[0].value, "cmd.exe");
+    }
 }

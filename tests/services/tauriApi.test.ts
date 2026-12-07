@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke, listen, readText, writeText } = vi.hoisted(() => ({
+const { close, invoke, listen, readText, writeText } = vi.hoisted(() => ({
+  close: vi.fn(),
   invoke: vi.fn(),
   listen: vi.fn(),
   readText: vi.fn(),
@@ -8,6 +9,9 @@ const { invoke, listen, readText, writeText } = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ close }),
+}));
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
   readText,
   writeText,
@@ -17,7 +21,9 @@ import {
   loadConfig,
   logFrontendMessage,
   onPtyExit,
+  listShells,
   onPtyOutput,
+  quitApp,
   readClipboard,
   resizePty,
   startPty,
@@ -40,6 +46,12 @@ describe("tauriApi", () => {
     expect(invoke).toHaveBeenCalledWith("log_frontend_message", { entries });
   });
 
+  it("quitApp はウィンドウを閉じる", async () => {
+    close.mockResolvedValue(undefined);
+    await quitApp();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("writeClipboard はクリップボードへ書く", async () => {
     writeText.mockResolvedValue(undefined);
     await writeClipboard("abc");
@@ -58,12 +70,30 @@ describe("tauriApi", () => {
     expect(invoke).toHaveBeenCalledWith("load_config");
   });
 
+  it("startPty はシェルを渡せる", async () => {
+    await startPty(3, 24, 80, "git-bash");
+    expect(invoke).toHaveBeenCalledWith("start_pty", {
+      id: 3,
+      rows: 24,
+      cols: 80,
+      shell: "git-bash",
+    });
+  });
+
+  it("listShells は list_shells を呼んで、結果を返す", async () => {
+    const list = [{ value: "cmd.exe", label: "cmd.exe" }];
+    invoke.mockResolvedValue(list);
+    expect(await listShells()).toBe(list);
+    expect(invoke).toHaveBeenCalledWith("list_shells");
+  });
+
   it("startPty は start_pty を ID と行数と桁数つきで呼ぶ", async () => {
     await startPty(3, 24, 80);
     expect(invoke).toHaveBeenCalledWith("start_pty", {
       id: 3,
       rows: 24,
       cols: 80,
+      shell: null,
     });
   });
 

@@ -27,6 +27,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .error_handling(tauri_specta::ErrorHandlingMode::Throw)
         .commands(tauri_specta::collect_commands![
             commands::pty::start_pty::<tauri::Wry>,
+            commands::pty::list_shells,
             commands::pty::write_pty,
             commands::pty::resize_pty,
             commands::pty::stop_pty,

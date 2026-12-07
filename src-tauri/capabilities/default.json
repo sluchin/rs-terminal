@@ -7,7 +7,9 @@
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-close",
     "allow-start-pty",
+    "allow-list-shells",
     "allow-write-pty",
     "allow-resize-pty",
     "allow-stop-pty",

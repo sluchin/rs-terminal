@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import TabBar, { indexAt } from "@/components/TabBar";
+import type { ShellChoice } from "@/services/tauriApi";
 
 describe("TabBar", () => {
   const setup = () => {
@@ -8,9 +9,20 @@ describe("TabBar", () => {
       onSelect: vi.fn(),
       onClose: vi.fn(),
       onNew: vi.fn(),
+      onNewWithShell: vi.fn(),
+      shells: [] as ShellChoice[],
       onMove: vi.fn(),
     };
-    render(<TabBar tabIds={[1, 3]} activeId={3} {...handlers} />);
+    render(
+      <TabBar
+        tabs={[
+          { id: 1, serial: 1 },
+          { id: 3, serial: 2 },
+        ]}
+        activeId={3}
+        {...handlers}
+      />,
+    );
     return handlers;
   };
 
@@ -20,6 +32,29 @@ describe("TabBar", () => {
     expect(tabs.map((t) => t.textContent)).toEqual(["端末 1", "端末 2"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "false");
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("タブの名前は、並びではなく、タブごとの番号にする", () => {
+    render(
+      <TabBar
+        tabs={[
+          { id: 3, serial: 2 },
+          { id: 1, serial: 1 },
+        ]}
+        activeId={1}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onNew={vi.fn()}
+        onNewWithShell={vi.fn()}
+        shells={[]}
+        onMove={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "端末 2",
+      "端末 1",
+    ]);
+    expect(screen.getByLabelText("端末 2 を閉じる")).toBeInTheDocument();
   });
 
   it("タブを押すと、選ぶ", () => {
@@ -57,9 +92,21 @@ describe("TabBar", () => {
       onSelect: vi.fn(),
       onClose: vi.fn(),
       onNew: vi.fn(),
+      onNewWithShell: vi.fn(),
+      shells: [] as ShellChoice[],
       onMove: vi.fn(),
     };
-    render(<TabBar tabIds={[1, 3, 5]} activeId={1} {...handlers} />);
+    render(
+      <TabBar
+        tabs={[
+          { id: 1, serial: 1 },
+          { id: 3, serial: 2 },
+          { id: 5, serial: 3 },
+        ]}
+        activeId={1}
+        {...handlers}
+      />,
+    );
     return { ...handlers, tabs: layout() };
   };
 
@@ -123,6 +170,55 @@ describe("TabBar", () => {
     expect(tabs[1]).toHaveClass("tab-dragging");
     fireEvent.mouseUp(window);
     expect(tabs[1]).not.toHaveClass("tab-dragging");
+  });
+});
+
+describe("TabBar のシェルのメニュー", () => {
+  const SHELLS: ShellChoice[] = [
+    { value: "cmd.exe", label: "cmd.exe" },
+    { value: "git-bash", label: "Git Bash" },
+  ];
+  const setupMenu = (shells: ShellChoice[]) => {
+    const onNewWithShell = vi.fn();
+    render(
+      <TabBar
+        tabs={[{ id: 1, serial: 1 }]}
+        activeId={1}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onNew={vi.fn()}
+        onNewWithShell={onNewWithShell}
+        shells={shells}
+        onMove={vi.fn()}
+      />,
+    );
+    return onNewWithShell;
+  };
+
+  it("タブを右クリックすると、シェルを選ぶメニューを出し、選ぶと、そのシェルで新しいタブを作る", () => {
+    const onNewWithShell = setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "cmd.exe で新しいタブ",
+      "Git Bash で新しいタブ",
+    ]);
+    fireEvent.click(items[1]);
+    expect(onNewWithShell).toHaveBeenCalledWith("git-bash");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("＋ を右クリックしても、同じメニューを出す", () => {
+    setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByLabelText("新しいタブ"));
+    expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+  });
+
+  it("選べるシェルが無いときは、メニューを出さない", () => {
+    setupMenu([]);
+    const prevented = !fireEvent.contextMenu(screen.getByText("端末 1"));
+    expect(prevented).toBe(false);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
 

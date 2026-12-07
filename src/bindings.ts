@@ -17,12 +17,21 @@ export const commands = {
 	 *  * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 	 *  * `rows` - 行数.
 	 *  * `cols` - 桁数.
+	 *  * `shell` - このタブで使うシェル ([`list_shells`] が返した値). 無ければ, 設定のシェル.
 	 * 
 	 *  # Returns
 	 * 
 	 *  成功した場合は [`Ok`]. 起動に失敗した場合は, 理由の文字列.
 	 */
-	startPty: (id: number, rows: number, cols: number) => __TAURI_INVOKE<null>("start_pty", { id, rows, cols }),
+	startPty: (id: number, rows: number, cols: number, shell: string | null) => __TAURI_INVOKE<null>("start_pty", { id, rows, cols, shell }),
+	/**
+	 *  新しいタブで選べるシェルの一覧を返します (右クリックのメニューに出す).
+	 * 
+	 *  # Returns
+	 * 
+	 *  Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかの OS は, 空.
+	 */
+	listShells: () => __TAURI_INVOKE<ShellChoice[]>("list_shells"),
 	/**
 	 *  疑似端末に文字列を書き込みます (キー入力の送信).
 	 * 
@@ -246,4 +255,12 @@ export type LogLevel =
 "warn" | 
 /**  エラー. */
 "error";
+
+/**  新しいタブで選べるシェルの 1 つ (右クリックのメニューに出す). */
+export type ShellChoice = {
+	/**  `start_pty` に渡す値 (`cmd.exe`, `git-bash` など. [`resolve`] が解釈する). */
+	value: string,
+	/**  メニューに出す名前. */
+	label: string,
+};
 

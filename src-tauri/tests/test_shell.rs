@@ -1,6 +1,6 @@
 //! `shell` (MinGW 系の bash の検出と, 起動するシェルの決定) のテスト.
 
-use rsterminal::shell::{detect_mingw, resolve, MingwShell};
+use rsterminal::shell::{choices, detect_mingw, resolve, MingwShell};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -180,4 +180,44 @@ fn test_resolve_fails_when_the_named_shell_is_not_found() {
         "{error}"
     );
     assert!(resolve(Some("mingw"), &[], &[], "x").is_err());
+}
+
+#[test]
+fn test_choices_lists_cmd_and_the_found_mingw_shells_on_windows() {
+    let list = choices(true, &all());
+    let pairs: Vec<(&str, &str)> = list
+        .iter()
+        .map(|choice| (choice.value.as_str(), choice.label.as_str()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            ("cmd.exe", "cmd.exe"),
+            ("msys2", "MSYS2"),
+            ("mingw64", "MSYS2 MinGW64"),
+            ("git-bash", "Git Bash"),
+        ]
+    );
+    let more = [
+        shell("ucrt64", "u", Some("UCRT64")),
+        shell("mingw-msys", "m", None),
+    ];
+    let labels: Vec<String> = choices(true, &more).into_iter().map(|c| c.label).collect();
+    assert_eq!(labels, ["cmd.exe", "MSYS2 UCRT64", "MinGW (MSYS 1.0)"]);
+}
+
+#[test]
+fn test_choices_is_empty_on_other_os() {
+    assert!(choices(false, &all()).is_empty());
+}
+
+#[test]
+fn test_every_choice_can_be_resolved() {
+    for choice in choices(true, &all()) {
+        assert!(
+            resolve(Some(&choice.value), &[], &all(), "x").is_ok(),
+            "{}",
+            choice.value
+        );
+    }
 }

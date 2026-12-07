@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, Runtime, State};
 
 use crate::config::{load_from, resolve_cwd, ConfigPath};
 use crate::pty::{default_shell, PtySession, PtyState};
-use crate::shell::{detect_mingw_shells, resolve};
+use crate::shell::{choices, detect_mingw_shells, resolve, ShellChoice};
 
 /// 疑似端末の出力を, フロントエンドに知らせるイベントの名前. ペイロードは [`PtyOutput`].
 pub const EVENT_OUTPUT: &str = "pty-output";
@@ -28,6 +28,17 @@ pub struct PtyExit {
     pub id: u32,
 }
 
+/// 新しいタブで選べるシェルの一覧を返します (右クリックのメニューに出す).
+///
+/// # Returns
+///
+/// Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかの OS は, 空.
+#[tauri::command]
+#[specta::specta]
+pub fn list_shells() -> Vec<ShellChoice> {
+    choices(cfg!(windows), &detect_mingw_shells())
+}
+
 /// シェルを疑似端末の中で起動します. 同じ ID の疑似端末が起動していれば, 終了させて置き換えます.
 ///
 /// 出力は [`EVENT_OUTPUT`], 終了は [`EVENT_EXIT`] のイベントで知らせます.
@@ -40,6 +51,7 @@ pub struct PtyExit {
 /// * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 /// * `rows` - 行数.
 /// * `cols` - 桁数.
+/// * `shell` - このタブで使うシェル ([`list_shells`] が返した値). 無ければ, 設定のシェル.
 ///
 /// # Returns
 ///
@@ -53,15 +65,16 @@ pub fn start_pty<R: Runtime>(
     id: u32,
     rows: u16,
     cols: u16,
+    shell: Option<String>,
 ) -> Result<(), String> {
     // 起動のたびに読む (設定を直したあとに開く, 新しいタブと画面に反映する). 読めないときの知らせは, 起動のときに出している.
     let config = load_from(config_path.0.as_deref()).config;
-    let shell = resolve(
-        config.shell.as_deref(),
-        &config.shell_args,
-        &detect_mingw_shells(),
-        &default_shell(),
-    )?;
+    // 選んだシェルは, 設定の引数 (設定のシェル向け) を使わない.
+    let (name, args) = match &shell {
+        Some(choice) => (Some(choice.as_str()), &[][..]),
+        None => (config.shell.as_deref(), &config.shell_args[..]),
+    };
+    let shell = resolve(name, args, &detect_mingw_shells(), &default_shell())?;
     let cwd = resolve_cwd(
         config.cwd.as_deref(),
         std::env::var_os("HOME").map(std::path::PathBuf::from),

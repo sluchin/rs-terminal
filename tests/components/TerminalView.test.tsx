@@ -139,6 +139,16 @@ describe("TerminalView", () => {
     });
   });
 
+  it("画面にシェルが決まっていたら、そのシェルで起動する", async () => {
+    render(
+      wrap(
+        <TerminalView id={3} shell="git-bash" active={false} onExit={onExit} />,
+      ),
+    );
+    await act(async () => {});
+    expect(mocks.api.startPty).toHaveBeenCalledWith(3, 24, 80, "git-bash");
+  });
+
   it("表示したら、端末を開いてシェルを起動する", async () => {
     const { container } = render(
       wrap(<TerminalView id={3} active={false} onExit={onExit} />),
@@ -148,7 +158,7 @@ describe("TerminalView", () => {
       container.querySelector(".terminal-view"),
     );
     expect(mocks.fit).toHaveBeenCalled();
-    expect(mocks.api.startPty).toHaveBeenCalledWith(3, 24, 80);
+    expect(mocks.api.startPty).toHaveBeenCalledWith(3, 24, 80, null);
     expect(mocks.api.onPtyOutput).toHaveBeenCalledWith(3, expect.any(Function));
     expect(mocks.api.onPtyExit).toHaveBeenCalledWith(3, expect.any(Function));
   });
