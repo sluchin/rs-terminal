@@ -75,7 +75,7 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 | `scrollback` | スクロールバックの行数。0 から 100000 に収める。画面ごとに、この行数ぶんのメモリを使う | `10000` |
 | `background` | 背景の色 (CSS の色) | `#181a20` |
 | `foreground` | 文字の色 (CSS の色) | `#e6e6e6` |
-| `shell` | 起動するシェル | 環境変数 `SHELL` (Windows では `COMSPEC`) |
+| `shell` | 起動するシェル。パスか、MinGW のシェルの名前 (下の「Windows で MinGW のシェルを使う」) | 環境変数 `SHELL` (Windows では `COMSPEC`) |
 | `shellArgs` | シェルに渡す引数 | `[]` |
 | `cwd` | シェルを起動するディレクトリ。先頭の `~` はホームディレクトリ | ホームディレクトリ |
 | `keybindings` | キーの割り当て (下の表)。書いていない操作は、既定のまま | (下の表) |
@@ -108,6 +108,31 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
   - フォント、文字の大きさ、スクロールバック、配色、キーの割り当ては、開いている画面にも、すぐ反映します (動いているシェルは、そのままです)。
   - 読み直したときに読めなかったら、使っていた設定のまま、理由を表示します。
 - シェルと引数と作業ディレクトリは、新しいタブや分割した画面を開くたびに読みます。
+
+### Windows で MinGW のシェルを使う
+
+Windows に MSYS2、MinGW、Git for Windows が入っているときは、`shell` に次の名前を書くと、その `bash` を使えます。
+
+| 名前 | シェル | 探す場所 |
+| :--- | :--- | :--- |
+| `msys2` | MSYS2 の `bash` (`MSYSTEM=MSYS`) | 環境変数 `MSYS2_ROOT`、`C:\msys64`、`C:\msys32` の `usr\bin\bash.exe` |
+| `mingw64` | MSYS2 の MinGW64 環境 (`MSYSTEM=MINGW64`) | 上と同じ。`mingw64\bin` に `gcc.exe` か `make.exe` があるとき |
+| `ucrt64` | MSYS2 の UCRT64 環境 (`MSYSTEM=UCRT64`) | 上と同じ。`ucrt64\bin` に `gcc.exe` か `make.exe` があるとき |
+| `git-bash` | Git for Windows の `bash` | `Git\bin\bash.exe` (`ProgramFiles`、`ProgramFiles(x86)`、`%LOCALAPPDATA%\Programs` の下) |
+| `mingw-msys` | 古い MinGW の MSYS 1.0 の `bash` | `C:\MinGW\msys\1.0\bin\bash.exe` |
+| `mingw` | `mingw64`、`mingw-msys`、`git-bash` のうち、最初に見つかったもの | |
+
+```json
+{
+  "shell": "mingw64"
+}
+```
+
+- ログインシェル (`--login -i`) で起動します。`shellArgs` を書くと、それを使います。
+- 環境変数 `CHERE_INVOKING=1` を設定するので、`cwd` で指定したディレクトリで始まります。
+- 名前のシェルが見つからないときは、見つかったシェルの名前を、画面の上に表示します。
+- 名前ではなく、`bash.exe` のパスを書いても、使えます (その場合は、引数と環境変数を足しません)。
+- 名前を書かないときは、これまでどおり `COMSPEC` (`cmd.exe`) です。
 - 起動時に、書式が正しくないときや、読めないときは、既定の設定で動き、理由を画面の上に表示します。
 
 ## ログ

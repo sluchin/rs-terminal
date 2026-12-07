@@ -375,8 +375,11 @@ describe("App", () => {
     const [first, second] = screen
       .getAllByRole("tab")
       .map((tab) => tab.parentElement as HTMLElement);
-    fireEvent.dragStart(second);
-    fireEvent.drop(first);
+    first.getBoundingClientRect = () => ({ left: 0, right: 100 }) as DOMRect;
+    second.getBoundingClientRect = () => ({ left: 100, right: 200 }) as DOMRect;
+    fireEvent.mouseDown(second, { clientX: 150, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 50 });
+    fireEvent.mouseUp(window);
     // 動かしたタブ (選んでいる方) が先頭になる
     expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
       "aria-selected",

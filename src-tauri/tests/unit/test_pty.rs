@@ -1,6 +1,15 @@
 //! `pty.rs` の単体テスト.
 
 use super::*;
+
+/// プログラムと引数から, 環境変数を足さないシェルを作ります.
+fn shell(program: &str, args: &[&str]) -> Shell {
+    Shell {
+        program: program.to_string(),
+        args: args.iter().map(|arg| (*arg).to_string()).collect(),
+        env: Vec::new(),
+    }
+}
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -12,8 +21,7 @@ fn spawn_collecting(
     let (out_tx, out_rx) = mpsc::channel();
     let (exit_tx, exit_rx) = mpsc::channel();
     let session = PtySession::spawn(
-        program,
-        args,
+        &shell(program, args),
         None,
         24,
         80,
@@ -97,8 +105,7 @@ fn test_spawn_starts_in_the_given_directory() {
     let dir = std::env::temp_dir().canonicalize().expect("temp dir");
     let (out_tx, out_rx) = mpsc::channel();
     let _session = PtySession::spawn(
-        "/bin/sh",
-        &["-c", "pwd"],
+        &shell("/bin/sh", &["-c", "pwd"]),
         Some(&dir),
         24,
         80,
@@ -115,8 +122,7 @@ fn test_spawn_starts_in_the_given_directory() {
 #[test]
 fn test_spawn_unknown_program_fails() {
     let result = PtySession::spawn(
-        "/nonexistent/rsterminal-test",
-        &[],
+        &shell("/nonexistent/rsterminal-test", &[]),
         None,
         24,
         80,
@@ -188,4 +194,24 @@ fn test_state_keeps_sessions_apart_by_id() {
     state.write(1, "again\n").expect("write a again");
     wait_for(&out_a, "again");
     state.stop(1);
+}
+
+#[cfg(unix)]
+#[test]
+fn test_spawn_passes_the_extra_environment() {
+    let (out_tx, out_rx) = mpsc::channel();
+    let mut with_env = shell("/bin/sh", &["-c", "echo $RSTERMINAL_TEST"]);
+    with_env.env = vec![("RSTERMINAL_TEST".to_string(), "from-env".to_string())];
+    let _session = PtySession::spawn(
+        &with_env,
+        None,
+        24,
+        80,
+        move |text| {
+            let _ = out_tx.send(text);
+        },
+        || {},
+    )
+    .expect("spawn");
+    wait_for(&out_rx, "from-env");
 }

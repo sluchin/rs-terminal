@@ -5,10 +5,12 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+
+use crate::shell::Shell;
 
 /// 1 回の読み取りで受け取る最大のバイト数.
 const READ_BUFFER_BYTES: usize = 4096;
@@ -84,14 +86,26 @@ pub fn decode_utf8(pending: &mut Vec<u8>, chunk: &[u8]) -> String {
     }
 }
 
+/// 終了の知らせを, まだ出していなければ, 出します (2 つのスレッドから呼ばれても, 1 回だけ).
+///
+/// # Arguments
+///
+/// * `on_exit` - 終了を受け取る関数 (出したあとは, 空になる).
+fn notify_exit<E: FnOnce()>(on_exit: &Mutex<Option<E>>) {
+    let callback = on_exit.lock().ok().and_then(|mut slot| slot.take());
+    if let Some(callback) = callback {
+        callback();
+    }
+}
+
 /// 起動した 1 つの疑似端末 (と, その中で動くプロセス).
 pub struct PtySession {
     /// 疑似端末の本体側. サイズ変更に使う.
     master: Box<dyn MasterPty + Send>,
     /// 疑似端末への書き込み側.
     writer: Box<dyn Write + Send>,
-    /// 疑似端末の中で動くプロセス.
-    child: Box<dyn Child + Send + Sync>,
+    /// 疑似端末の中で動くプロセスを終了させるもの (プロセスの終了の待ち受けは, 別のスレッドが持つ).
+    killer: Box<dyn ChildKiller + Send + Sync>,
 }
 
 impl PtySession {
@@ -101,8 +115,7 @@ impl PtySession {
     ///
     /// # Arguments
     ///
-    /// * `program` - 起動するプログラム.
-    /// * `args` - プログラムの引数.
+    /// * `shell` - 起動するプログラムと, 引数と, 追加する環境変数.
     /// * `cwd` - プログラムを起動するディレクトリ. [`None`] なら, 引き継ぐ.
     /// * `rows` - 行数.
     /// * `cols` - 桁数.
@@ -113,8 +126,7 @@ impl PtySession {
     ///
     /// 成功した場合は起動した [`PtySession`]. 疑似端末の作成かプログラムの起動に失敗した場合は, 理由の文字列.
     pub fn spawn<O, E>(
-        program: &str,
-        args: &[&str],
+        shell: &Shell,
         cwd: Option<&Path>,
         rows: u16,
         cols: u16,
@@ -133,16 +145,21 @@ impl PtySession {
                 pixel_height: 0,
             })
             .map_err(|e| format!("疑似端末を作れない: {e}"))?;
+        let program = &shell.program;
         let mut command = CommandBuilder::new(program);
-        command.args(args);
+        command.args(&shell.args);
         command.env("TERM", "xterm-256color");
+        for (name, value) in &shell.env {
+            command.env(name, value);
+        }
         if let Some(cwd) = cwd {
             command.cwd(cwd);
         }
-        let child = pair
+        let mut child = pair
             .slave
             .spawn_command(command)
             .map_err(|e| format!("プログラムを起動できない ({program}): {e}"))?;
+        let killer = child.clone_killer();
         // 子プロセスの側の端末を手元で閉じないと, 子の終了を, 読み取りが検知できない
         drop(pair.slave);
         let mut reader = pair
@@ -153,6 +170,15 @@ impl PtySession {
             .master
             .take_writer()
             .map_err(|e| format!("入力を書けない: {e}"))?;
+        // 終了の知らせは, 読み取りの終わりと, プロセスの終了の, 早いほうで 1 回だけ出す.
+        // Windows (ConPTY) は, プロセスが終わっても, 疑似端末を閉じるまで読み取りが終わらないので, プロセスの終了も待つ.
+        let on_exit = Arc::new(Mutex::new(Some(on_exit)));
+        let exit_after_wait = Arc::clone(&on_exit);
+        thread::spawn(move || {
+            // 待てなかったとき (失敗) も, プロセスはもう扱えないので, 終了として知らせる.
+            let _ = child.wait();
+            notify_exit(&exit_after_wait);
+        });
         thread::spawn(move || {
             let mut buffer = [0u8; READ_BUFFER_BYTES];
             let mut pending = Vec::new();
@@ -166,12 +192,12 @@ impl PtySession {
                     on_output(text);
                 }
             }
-            on_exit();
+            notify_exit(&on_exit);
         });
         Ok(Self {
             master: pair.master,
             writer,
-            child,
+            killer,
         })
     }
 
@@ -215,7 +241,7 @@ impl PtySession {
     /// 疑似端末の中のプロセスを終了します. すでに終了していても, エラーにしません.
     pub fn kill(&mut self) {
         // 終了済みのプロセスへの kill は失敗するが, 目的 (終わっていること) は満たされている
-        if let Err(e) = self.child.kill() {
+        if let Err(e) = self.killer.kill() {
             log::debug!("kill failed (already exited?): {e}");
         }
     }

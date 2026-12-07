@@ -11,6 +11,8 @@ pub mod config;
 pub mod logging;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
+/// 起動するシェルを決めるモジュール (MinGW 系の bash を含む).
+pub mod shell;
 
 /// フロントエンドと通信する IPC コマンドの Specta ビルダーを構築します.
 ///

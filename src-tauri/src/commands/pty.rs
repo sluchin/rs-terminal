@@ -5,6 +5,7 @@ use tauri::{AppHandle, Emitter, Runtime, State};
 
 use crate::config::{load_from, resolve_cwd, ConfigPath};
 use crate::pty::{default_shell, PtySession, PtyState};
+use crate::shell::{detect_mingw_shells, resolve};
 
 /// 疑似端末の出力を, フロントエンドに知らせるイベントの名前. ペイロードは [`PtyOutput`].
 pub const EVENT_OUTPUT: &str = "pty-output";
@@ -55,16 +56,19 @@ pub fn start_pty<R: Runtime>(
 ) -> Result<(), String> {
     // 起動のたびに読む (設定を直したあとに開く, 新しいタブと画面に反映する). 読めないときの知らせは, 起動のときに出している.
     let config = load_from(config_path.0.as_deref()).config;
-    let program = config.shell.clone().unwrap_or_else(default_shell);
-    let args: Vec<&str> = config.shell_args.iter().map(String::as_str).collect();
+    let shell = resolve(
+        config.shell.as_deref(),
+        &config.shell_args,
+        &detect_mingw_shells(),
+        &default_shell(),
+    )?;
     let cwd = resolve_cwd(
         config.cwd.as_deref(),
         std::env::var_os("HOME").map(std::path::PathBuf::from),
     );
     let output_app = app.clone();
     let session = PtySession::spawn(
-        &program,
-        &args,
+        &shell,
         cwd.as_deref(),
         rows,
         cols,
@@ -76,6 +80,7 @@ pub fn start_pty<R: Runtime>(
             let _ = app.emit(EVENT_EXIT, PtyExit { id });
         },
     )?;
+    let program = &shell.program;
     log::info!("疑似端末を起動: id={id} program={program} cwd={cwd:?}");
     state.replace(id, session);
     Ok(())

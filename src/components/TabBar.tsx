@@ -1,4 +1,41 @@
-import { useRef, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+
+/** ドラッグを始めたとみなす, マウスの動き (px). これより小さい動きは, クリックとして扱う. */
+const DRAG_THRESHOLD_PX = 5;
+
+/** タブの横の範囲. */
+export interface TabRect {
+  /** 左端. */
+  left: number;
+  /** 右端. */
+  right: number;
+}
+
+/**
+ * 横の位置に当たるタブの番号を返す.
+ *
+ * タブの間と, 両端の外は, いちばん近いタブにする (右へ動かすときは, 右端のタブを越えても, 最後に入れる).
+ *
+ * @param x - 横の位置.
+ * @param rects - タブの横の範囲 (並べた順).
+ * @returns タブの番号. タブが無ければ 0.
+ */
+export function indexAt(x: number, rects: TabRect[]): number {
+  const index = rects.findIndex((rect) => x <= rect.right);
+  return index < 0 ? Math.max(rects.length - 1, 0) : index;
+}
+
+/** ドラッグの状態. */
+interface Drag {
+  /** ドラッグしているタブの ID. */
+  id: number;
+  /** ドラッグを始めたときの, マウスの横の位置. */
+  startX: number;
+  /** しきい値を越えて, ドラッグになったか (越えるまでは, クリック). */
+  active: boolean;
+  /** いま, マウスが当たっているタブの番号 (落とす先). */
+  over: number;
+}
 
 /** {@link TabBar} の引数. */
 export interface TabBarProps {
@@ -12,14 +49,15 @@ export interface TabBarProps {
   onClose: (id: number) => void;
   /** 新しいタブを作るときに呼ぶ. */
   onNew: () => void;
-  /** タブをドラッグして, 別のタブの位置へ落としたときに, 動かすタブの ID と動かした先の位置で呼ぶ. */
+  /** タブをドラッグして, 別のタブの位置で放したときに, 動かすタブの ID と動かした先の位置で呼ぶ. */
   onMove: (id: number, toIndex: number) => void;
 }
 
 /**
  * タブの一覧と, 新しいタブを作るボタンを表示する.
  *
- * タブは, ドラッグして並べ替えられる.
+ * タブは, マウスでドラッグして並べ替えられる. HTML5 のドラッグ&ドロップは, WebView によって動かないことがあるので,
+ * マウスのイベント (押す, 動かす, 放す) で実装している.
  *
  * @param props - {@link TabBarProps}.
  * @returns タブの列を表す要素.
@@ -32,24 +70,72 @@ export default function TabBar({
   onNew,
   onMove,
 }: TabBarProps): ReactElement {
-  // ドラッグ中のタブ. dataTransfer は, 環境によって読めないので使わない.
-  const dragging = useRef<number | null>(null);
+  const tabs = useRef<(HTMLDivElement | null)[]>([]);
+  // ドラッグの状態. イベントの関数から最新の値を読むために ref にも持ち, 見た目のために state にも持つ.
+  const dragRef = useRef<Drag | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const onMoveRef = useRef(onMove);
+  useEffect(() => {
+    onMoveRef.current = onMove;
+  }, [onMove]);
+  const dragging = drag !== null;
+
+  const update = (next: Drag | null): void => {
+    dragRef.current = next;
+    setDrag(next);
+  };
+
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (event: MouseEvent): void => {
+      // 受け付けるのは, ドラッグの候補があるとき (dragging が真) だけなので, 空ではない.
+      const current = dragRef.current as Drag;
+      if (
+        !current.active &&
+        Math.abs(event.clientX - current.startX) < DRAG_THRESHOLD_PX
+      ) {
+        return;
+      }
+      const rects = tabIds.map((_, index) =>
+        (tabs.current[index] as HTMLDivElement).getBoundingClientRect(),
+      );
+      update({ ...current, active: true, over: indexAt(event.clientX, rects) });
+    };
+    const up = (): void => {
+      const current = dragRef.current;
+      if (current?.active) onMoveRef.current(current.id, current.over);
+      update(null);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+    };
+  }, [dragging, tabIds]);
 
   return (
     <div className="tab-bar" role="tablist">
       {tabIds.map((id, index) => (
         <div
           key={id}
-          className={id === activeId ? "tab tab-active" : "tab"}
-          draggable
-          onDragStart={() => {
-            dragging.current = id;
+          ref={(element) => {
+            tabs.current[index] = element;
           }}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (dragging.current !== null) onMove(dragging.current, index);
-            dragging.current = null;
+          className={tabClass(
+            id === activeId,
+            drag?.active === true && drag.id === id,
+            drag?.active === true && drag.id !== id && drag.over === index,
+          )}
+          onMouseDown={(event) => {
+            // 左ボタンで, 閉じるボタン以外から始めたときだけ, ドラッグの候補にする.
+            if (
+              event.button !== 0 ||
+              (event.target as Element).closest(".tab-close")
+            ) {
+              return;
+            }
+            update({ id, startX: event.clientX, active: false, over: index });
           }}
         >
           <button
@@ -74,4 +160,23 @@ export default function TabBar({
       </button>
     </div>
   );
+}
+
+/**
+ * タブの class を決める.
+ *
+ * @param active - 選んでいるタブか.
+ * @param dragging - ドラッグしているタブか.
+ * @param over - ドラッグ中に, 上にあるタブ (落とす先) か.
+ * @returns class の文字列.
+ */
+function tabClass(active: boolean, dragging: boolean, over: boolean): string {
+  return [
+    "tab",
+    active ? "tab-active" : "",
+    dragging ? "tab-dragging" : "",
+    over ? "tab-drop-target" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

@@ -62,6 +62,7 @@ rs-terminal/
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)
 ├── src-tauri/                バックエンド (Rust)
 │   ├── src/config.rs         設定ファイルの読み込み
+│   ├── src/shell.rs          起動するシェルの決定 (Windows の MinGW 系の bash の検出を含む)
 │   ├── src/pty.rs            疑似端末の起動、入出力、大きさの変更
 │   ├── src/commands/         IPC コマンド
 │   ├── tests/unit/           単体テスト (src/ と同じ構成)

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import TabBar from "@/components/TabBar";
+import TabBar, { indexAt } from "@/components/TabBar";
 
 describe("TabBar", () => {
   const setup = () => {
@@ -40,34 +40,106 @@ describe("TabBar", () => {
     expect(onNew).toHaveBeenCalledOnce();
   });
 
-  it("タブをドラッグして別のタブへ落とすと、その位置へ動かす", () => {
-    const { onMove } = setup();
-    const [first, second] = screen
+  /** 3 つのタブを, 横に 100px ずつ並べたことにする (jsdom には, 配置が無い). */
+  const layout = (): HTMLElement[] => {
+    const tabs = screen
       .getAllByRole("tab")
       .map((tab) => tab.parentElement as HTMLElement);
-    fireEvent.dragStart(second);
-    fireEvent.dragOver(first);
-    fireEvent.drop(first);
-    expect(onMove).toHaveBeenCalledWith(3, 0);
+    tabs.forEach((tab, index) => {
+      tab.getBoundingClientRect = () =>
+        ({ left: index * 100, right: index * 100 + 100 }) as DOMRect;
+    });
+    return tabs;
+  };
+
+  const setup3 = () => {
+    const handlers = {
+      onSelect: vi.fn(),
+      onClose: vi.fn(),
+      onNew: vi.fn(),
+      onMove: vi.fn(),
+    };
+    render(<TabBar tabIds={[1, 3, 5]} activeId={1} {...handlers} />);
+    return { ...handlers, tabs: layout() };
+  };
+
+  it("タブをマウスで動かして別のタブの上で放すと、その位置へ動かす", () => {
+    const { onMove, tabs } = setup3();
+    fireEvent.mouseDown(tabs[2], { clientX: 250, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 50 });
+    fireEvent.mouseUp(window, { clientX: 50 });
+    expect(onMove).toHaveBeenCalledWith(5, 0);
   });
 
-  it("ドラッグしていなければ、落としても動かさない", () => {
-    const { onMove } = setup();
-    const [first] = screen
-      .getAllByRole("tab")
-      .map((tab) => tab.parentElement as HTMLElement);
-    fireEvent.drop(first);
+  it("ドラッグ中は、ドラッグしているタブと落とす先を目立たせて、放したら戻す", () => {
+    const { tabs } = setup3();
+    fireEvent.mouseDown(tabs[0], { clientX: 50, button: 0 });
+    expect(tabs[0]).not.toHaveClass("tab-dragging");
+    fireEvent.mouseMove(window, { clientX: 150 });
+    expect(tabs[0]).toHaveClass("tab-dragging");
+    expect(tabs[1]).toHaveClass("tab-drop-target");
+    fireEvent.mouseMove(window, { clientX: 50 });
+    expect(tabs[0]).not.toHaveClass("tab-drop-target");
+    fireEvent.mouseUp(window);
+    expect(tabs[0]).not.toHaveClass("tab-dragging");
+    expect(tabs[1]).not.toHaveClass("tab-drop-target");
+  });
+
+  it("少ししか動かさないときは、ドラッグにせず、動かさない", () => {
+    const { onMove, tabs } = setup3();
+    fireEvent.mouseDown(tabs[0], { clientX: 50, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 52 });
+    expect(tabs[0]).not.toHaveClass("tab-dragging");
+    fireEvent.mouseUp(window);
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("落としたあとは、続けて落としても動かさない", () => {
-    const { onMove } = setup();
-    const [first, second] = screen
-      .getAllByRole("tab")
-      .map((tab) => tab.parentElement as HTMLElement);
-    fireEvent.dragStart(second);
-    fireEvent.drop(first);
-    fireEvent.drop(first);
-    expect(onMove).toHaveBeenCalledOnce();
+  it("右端のタブより右で放すと、最後へ動かす", () => {
+    const { onMove, tabs } = setup3();
+    fireEvent.mouseDown(tabs[0], { clientX: 50, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 900 });
+    fireEvent.mouseUp(window);
+    expect(onMove).toHaveBeenCalledWith(1, 2);
+  });
+
+  it("左ボタン以外と、閉じるボタンからは、ドラッグを始めない", () => {
+    const { onMove, tabs } = setup3();
+    fireEvent.mouseDown(tabs[0], { clientX: 50, button: 2 });
+    fireEvent.mouseMove(window, { clientX: 250 });
+    fireEvent.mouseUp(window);
+    fireEvent.mouseDown(screen.getByLabelText("端末 1 を閉じる"), {
+      clientX: 50,
+      button: 0,
+    });
+    fireEvent.mouseMove(window, { clientX: 250 });
+    fireEvent.mouseUp(window);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("ドラッグの途中で外すと、窓の外で放しても、見た目を戻す", () => {
+    const { tabs } = setup3();
+    fireEvent.mouseDown(tabs[1], { clientX: 150, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 250 });
+    expect(tabs[1]).toHaveClass("tab-dragging");
+    fireEvent.mouseUp(window);
+    expect(tabs[1]).not.toHaveClass("tab-dragging");
+  });
+});
+
+describe("indexAt", () => {
+  const rects = [
+    { left: 0, right: 100 },
+    { left: 100, right: 200 },
+  ];
+
+  it("位置に当たるタブの番号を返す。両端の外は、いちばん近いタブにする", () => {
+    expect(indexAt(50, rects)).toBe(0);
+    expect(indexAt(150, rects)).toBe(1);
+    expect(indexAt(-10, rects)).toBe(0);
+    expect(indexAt(999, rects)).toBe(1);
+  });
+
+  it("タブが無いときは、0 を返す", () => {
+    expect(indexAt(10, [])).toBe(0);
   });
 });
