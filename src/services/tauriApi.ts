@@ -1,5 +1,23 @@
-import { invoke } from "@tauri-apps/api/core";
+import {
+  commands,
+  type ShellChoice,
+  type FrontendLogEntry,
+  type Config_Serialize,
+  type ConfigResult_Serialize,
+  type Keybindings_Serialize,
+} from "@/bindings";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+
+/** 設定 (`config.json`). */
+export type Config = Config_Serialize;
+export type { FrontendLogEntry, LogLevel, ShellChoice } from "@/bindings";
+
+/** キーの割り当て (設定の `keybindings`). */
+export type Keybindings = Keybindings_Serialize;
+/** 設定の読み込みの結果. 読めなくても, 既定の設定を持つ. */
+export type ConfigResult = ConfigResult_Serialize;
 
 /** 疑似端末の出力を知らせるイベントの名前 (バックエンドの `EVENT_OUTPUT`). */
 const EVENT_OUTPUT = "pty-output";
@@ -7,57 +25,149 @@ const EVENT_OUTPUT = "pty-output";
 const EVENT_EXIT = "pty-exit";
 
 /**
- * シェルを疑似端末の中で起動する.
+ * 設定ファイルを読み込む. 読めなくても, 既定の設定と理由を返す.
  *
+ * @returns 使う設定と, 読めなかったときの理由.
+ */
+export function loadConfig(): Promise<ConfigResult> {
+  return commands.loadConfig();
+}
+
+/**
+ * フロントエンドのログを, バックエンドのログ (標準エラー出力とログファイル) へ記録する.
+ *
+ * @param entries - ログ (古い順).
+ */
+export async function logFrontendMessage(
+  entries: FrontendLogEntry[],
+): Promise<void> {
+  await commands.logFrontendMessage(entries);
+}
+
+/**
+ * アプリのウィンドウを閉じて, 終了する (最後の画面のシェルが終わったとき).
+ */
+export function quitApp(): Promise<void> {
+  return getCurrentWindow().close();
+}
+
+/**
+ * クリップボードへ文字列を書く.
+ *
+ * @param text - 書く文字列.
+ */
+export function writeClipboard(text: string): Promise<void> {
+  return writeText(text);
+}
+
+/**
+ * クリップボードの文字列を読む.
+ *
+ * @returns クリップボードの文字列.
+ */
+export function readClipboard(): Promise<string> {
+  return readText();
+}
+
+/**
+ * シェルを疑似端末の中で起動する. 同じ ID の疑似端末があれば, 置き換える.
+ *
+ * @param id - 疑似端末の ID.
  * @param rows - 行数.
  * @param cols - 桁数.
+ * @param shell - この画面で使うシェル (`listShells` が返した値). 省略したら, 設定のシェル.
  */
-export function startPty(rows: number, cols: number): Promise<void> {
-  return invoke("start_pty", { rows, cols });
+export async function startPty(
+  id: number,
+  rows: number,
+  cols: number,
+  shell: string | null = null,
+): Promise<void> {
+  await commands.startPty(id, rows, cols, shell);
+}
+
+/**
+ * 新しいタブで選べるシェルの一覧を返す (Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかは空).
+ *
+ * @returns 選べるシェル.
+ */
+export function listShells(): Promise<ShellChoice[]> {
+  return commands.listShells();
 }
 
 /**
  * 疑似端末に文字列を書き込む (キー入力の送信).
  *
+ * @param id - 疑似端末の ID.
  * @param data - 書き込む文字列.
  */
-export function writePty(data: string): Promise<void> {
-  return invoke("write_pty", { data });
+export async function writePty(id: number, data: string): Promise<void> {
+  await commands.writePty(id, data);
 }
 
 /**
  * 疑似端末の大きさを変える.
  *
+ * @param id - 疑似端末の ID.
  * @param rows - 行数.
  * @param cols - 桁数.
  */
-export function resizePty(rows: number, cols: number): Promise<void> {
-  return invoke("resize_pty", { rows, cols });
-}
-
-/** 疑似端末を終了する. */
-export function stopPty(): Promise<void> {
-  return invoke("stop_pty");
+export async function resizePty(
+  id: number,
+  rows: number,
+  cols: number,
+): Promise<void> {
+  await commands.resizePty(id, rows, cols);
 }
 
 /**
- * 疑似端末の出力を受け取る.
+ * 疑似端末を終了する.
  *
+ * @param id - 疑似端末の ID.
+ */
+export async function stopPty(id: number): Promise<void> {
+  await commands.stopPty(id);
+}
+
+/** `pty-output` のペイロード (バックエンドの `PtyOutput`). */
+interface OutputPayload {
+  id: number;
+  data: string;
+}
+
+/** `pty-exit` のペイロード (バックエンドの `PtyExit`). */
+interface ExitPayload {
+  id: number;
+}
+
+/**
+ * 指定した疑似端末の出力を受け取る.
+ *
+ * @param id - 疑似端末の ID.
  * @param handler - 出力の文字列を受け取る関数.
  * @returns 受け取りをやめる関数.
  */
 export function onPtyOutput(
+  id: number,
   handler: (text: string) => void,
 ): Promise<UnlistenFn> {
-  return listen<string>(EVENT_OUTPUT, (event) => handler(event.payload));
+  return listen<OutputPayload>(EVENT_OUTPUT, (event) => {
+    if (event.payload.id === id) handler(event.payload.data);
+  });
 }
 
 /**
- * 疑似端末の中のプロセスの終了を受け取る.
+ * 指定した疑似端末の中のプロセスの終了を受け取る.
  *
+ * @param id - 疑似端末の ID.
  * @param handler - 終了を受け取る関数.
  * @returns 受け取りをやめる関数.
  */
-export function onPtyExit(handler: () => void): Promise<UnlistenFn> {
-  return listen(EVENT_EXIT, () => handler());
+export function onPtyExit(
+  id: number,
+  handler: () => void,
+): Promise<UnlistenFn> {
+  return listen<ExitPayload>(EVENT_EXIT, (event) => {
+    if (event.payload.id === id) handler();
+  });
 }

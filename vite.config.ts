@@ -47,6 +47,8 @@ export default defineConfig(() => ({
       exclude: [
         'src/main.tsx',
         'src/vite-env.d.ts',
+        // tauri-specta が作る (手で編集しない).
+        'src/bindings.ts',
       ],
       // フロントエンドは, 命令・分岐・関数・行のすべてで 100% を保つ (下回ると失敗する)
       thresholds: {

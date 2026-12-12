@@ -1,6 +1,15 @@
 //! `pty.rs` の単体テスト.
 
 use super::*;
+
+/// プログラムと引数から, 環境変数を足さないシェルを作ります.
+fn shell(program: &str, args: &[&str]) -> Shell {
+    Shell {
+        program: program.to_string(),
+        args: args.iter().map(|arg| (*arg).to_string()).collect(),
+        env: Vec::new(),
+    }
+}
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -12,8 +21,8 @@ fn spawn_collecting(
     let (out_tx, out_rx) = mpsc::channel();
     let (exit_tx, exit_rx) = mpsc::channel();
     let session = PtySession::spawn(
-        program,
-        args,
+        &shell(program, args),
+        None,
         24,
         80,
         move |text| {
@@ -92,8 +101,34 @@ fn test_spawn_reports_output_and_exit() {
 
 #[cfg(unix)]
 #[test]
+fn test_spawn_starts_in_the_given_directory() {
+    let dir = std::env::temp_dir().canonicalize().expect("temp dir");
+    let (out_tx, out_rx) = mpsc::channel();
+    let _session = PtySession::spawn(
+        &shell("/bin/sh", &["-c", "pwd"]),
+        Some(&dir),
+        24,
+        80,
+        move |text| {
+            let _ = out_tx.send(text);
+        },
+        || {},
+    )
+    .expect("spawn");
+    wait_for(&out_rx, dir.to_str().expect("utf-8 path"));
+}
+
+#[cfg(unix)]
+#[test]
 fn test_spawn_unknown_program_fails() {
-    let result = PtySession::spawn("/nonexistent/rsterminal-test", &[], 24, 80, |_| {}, || {});
+    let result = PtySession::spawn(
+        &shell("/nonexistent/rsterminal-test", &[]),
+        None,
+        24,
+        80,
+        |_| {},
+        || {},
+    );
     assert!(result.is_err());
 }
 
@@ -115,26 +150,68 @@ fn test_write_resize_and_kill() {
 #[test]
 fn test_state_without_a_session() {
     let state = PtyState::default();
-    assert!(state.write("x").is_err());
-    assert!(state.resize(24, 80).is_err());
-    state.stop();
+    assert!(state.write(1, "x").is_err());
+    assert!(state.resize(1, 24, 80).is_err());
+    state.stop(1);
 }
 
 #[cfg(unix)]
 #[test]
-fn test_state_replace_and_stop() {
+fn test_state_replace_stops_the_session_with_the_same_id() {
     let state = PtyState::default();
     let (first, _out1, exit1) = spawn_collecting("/bin/cat", &[]);
-    state.replace(first);
+    state.replace(1, first);
     let (second, out2, _exit2) = spawn_collecting("/bin/cat", &[]);
-    state.replace(second);
+    state.replace(1, second);
     // 置き換えられた最初の疑似端末は終了する
     exit1
         .recv_timeout(Duration::from_secs(10))
         .expect("置き換えで終了する");
-    state.write("pong\n").expect("write");
+    state.write(1, "pong\n").expect("write");
     wait_for(&out2, "pong");
-    state.resize(30, 90).expect("resize");
-    state.stop();
-    assert!(state.write("x").is_err());
+    state.resize(1, 30, 90).expect("resize");
+    state.stop(1);
+    assert!(state.write(1, "x").is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn test_state_keeps_sessions_apart_by_id() {
+    let state = PtyState::default();
+    let (a, out_a, _exit_a) = spawn_collecting("/bin/cat", &[]);
+    let (b, out_b, exit_b) = spawn_collecting("/bin/cat", &[]);
+    state.replace(1, a);
+    state.replace(2, b);
+    state.write(1, "to-a\n").expect("write a");
+    state.write(2, "to-b\n").expect("write b");
+    assert!(wait_for(&out_a, "to-a").contains("to-a"));
+    assert!(!wait_for(&out_b, "to-b").contains("to-a"));
+    // 片方を止めても, もう片方は動き続ける
+    state.stop(2);
+    exit_b
+        .recv_timeout(Duration::from_secs(10))
+        .expect("終了が通知される");
+    state.write(1, "again\n").expect("write a again");
+    wait_for(&out_a, "again");
+    state.stop(1);
+}
+
+#[cfg(unix)]
+#[test]
+fn test_spawn_passes_the_extra_environment() {
+    let (out_tx, out_rx) = mpsc::channel();
+    let mut with_env = shell("/bin/sh", &["-c", "echo $RSTERMINAL_TEST"]);
+    with_env.env = vec![("RSTERMINAL_TEST".to_string(), "from-env".to_string())];
+    let _session = PtySession::spawn(
+        &with_env,
+        None,
+        24,
+        80,
+        move |text| {
+            let _ = out_tx.send(text);
+        },
+        || {},
+    )
+    .expect("spawn");
+    wait_for(&out_rx, "from-env");
 }

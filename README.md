@@ -6,18 +6,183 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 
 - **GUI / OS Bridge**: Tauri v2
 - **Backend Logic**: Rust ([portable-pty](https://crates.io/crates/portable-pty) で疑似端末を扱う)
+- **IPC の型**: tauri-specta (Rust のコマンドから TypeScript の型を作る)
 - **Frontend Framework**: React (TypeScript, Vite)
 - **端末の表示**: [xterm.js](https://xtermjs.org/)
 - **Logging**: loglevel (Frontend)、env_logger (Backend)
 
 ## 現在の機能
 
-- ウィンドウに端末を 1 つ表示して、ログインシェル (環境変数 `SHELL`) を起動する。
+- タブを複数開ける。タブはドラッグして並べ替えられる。
+- タブごとに、画面を左右か上下に分割できる (分割した画面も、さらに分割できる)。分割の境界をドラッグして、大きさを変えられる (ダブルクリックで半分ずつに戻る)。
+- 画面ごとに、ログインシェル (環境変数 `SHELL`) を起動する。
 - キー入力をシェルへ送り、シェルの出力を表示する。
 - ウィンドウの大きさに、端末と疑似端末の大きさを合わせる。
-- シェルが終了したら、その旨を表示する。
+- スクロールバック (さかのぼって見られる行数) を設定できる。
+- 画面の中の文字列を検索できる。
+- マウスで選んだ文字列を、コピーできる。クリップボードの文字列を、貼り付けられる。
+- 右クリックで、メニュー (コピー、貼り付け、検索) を開く。
+- 検索の入力欄に、「Aa」(大文字と小文字を区別する) と「.*」(正規表現) のボタンがある。
+- シェルが終了したら (`exit` など)、その画面を閉じます。最後の 1 つの画面のシェルが終了したら、ウィンドウごと終了します。
+- キーや × で、最後の画面やタブを閉じたときは、終了せず、新しいタブを開きます。
+
+### キー操作 (既定)
+
+| キー | 操作 |
+| :--- | :--- |
+| `Ctrl+Shift+T` | 新しいタブを開く |
+| `Ctrl+Shift+W` | いまの画面を閉じる (タブの最後の画面なら、タブを閉じる) |
+| `Ctrl+Shift+E` | いまの画面を左右に分ける |
+| `Ctrl+Shift+O` | いまの画面を上下に分ける |
+| `Ctrl+PageDown` / `Ctrl+PageUp` | 次のタブ / 前のタブ |
+| `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` | タブを右へ / 左へ動かす |
+| `Ctrl+Shift+F` | いまの画面で検索する (`Enter` で次、`Shift+Enter` で前、`Esc` で閉じる) |
+| `Ctrl+Shift+C` | 選んだ文字列をコピーする |
+| `Ctrl+Shift+V` | クリップボードの文字列を貼り付ける |
+
+macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは、設定の `keybindings` で変えられます (下の「設定」)。
+
+## 設定
+
+設定は JSON のファイル `config.json` に書きます。ファイルが無くても動きます。書いていない項目は、既定値になります。
+
+| OS | 場所 |
+| :--- | :--- |
+| Linux | `~/.config/rsterminal/config.json` |
+| macOS | `~/Library/Application Support/rsterminal/config.json` |
+| Windows | `%APPDATA%\rsterminal\config.json` |
+
+```json
+{
+  "fontFamily": "JetBrains Mono, monospace",
+  "fontSize": 15,
+  "scrollback": 20000,
+  "background": "#1e1e2e",
+  "foreground": "#cdd6f4",
+  "shell": "/bin/zsh",
+  "shellArgs": ["-l"],
+  "cwd": "~/work",
+  "keybindings": {
+    "newTab": "Ctrl+T",
+    "closePane": "Ctrl+W"
+  }
+}
+```
+
+| 項目 | 内容 | 既定値 |
+| :--- | :--- | :--- |
+| `fontFamily` | 端末のフォント (CSS の `font-family` の書き方) | `Menlo, Consolas, 'DejaVu Sans Mono', monospace` |
+| `fontSize` | 文字の大きさ (px)。6 から 72 に収める | `14` |
+| `scrollback` | スクロールバックの行数。0 から 100000 に収める。画面ごとに、この行数ぶんのメモリを使う | `10000` |
+| `background` | 背景の色 (CSS の色) | `#181a20` |
+| `foreground` | 文字の色 (CSS の色) | `#e6e6e6` |
+| `shell` | 起動するシェル。パスか、MinGW のシェルの名前 (下の「Windows で MinGW のシェルを使う」) | 環境変数 `SHELL` (Windows では `COMSPEC`) |
+| `shellArgs` | シェルに渡す引数 | `[]` |
+| `cwd` | シェルを起動するディレクトリ。先頭の `~` はホームディレクトリ | ホームディレクトリ |
+| `keybindings` | キーの割り当て (下の表)。書いていない操作は、既定のまま | (下の表) |
+
+### キーの割り当て
+
+`keybindings` には、操作の名前と、キーを `+` でつないだ文字列を書きます。
+
+| 操作の名前 | 内容 | 既定のキー |
+| :--- | :--- | :--- |
+| `newTab` | 新しいタブを開く | `Mod+Shift+T` |
+| `closePane` | いまの画面を閉じる | `Mod+Shift+W` |
+| `splitRow` | 左右に分ける | `Mod+Shift+E` |
+| `splitColumn` | 上下に分ける | `Mod+Shift+O` |
+| `nextTab` | 次のタブへ移る | `Mod+PageDown` |
+| `prevTab` | 前のタブへ移る | `Mod+PageUp` |
+| `moveTabNext` | タブを右へ動かす | `Mod+Shift+PageDown` |
+| `moveTabPrev` | タブを左へ動かす | `Mod+Shift+PageUp` |
+| `find` | いまの画面で検索する | `Mod+Shift+F` |
+| `copy` | 選んだ文字列をコピーする | `Mod+Shift+C` |
+| `paste` | クリップボードの文字列を貼り付ける | `Mod+Shift+V` |
+
+- 修飾キーは `Mod` (Ctrl か Cmd のどちらか)、`Ctrl`、`Cmd` (`Meta` と `Super` も可)、`Alt` (`Option` も可)、`Shift` です。最後が、キーの名前です。
+- キーの名前は、英字、数字、`F1` から `F12`、`PageUp`、`PageDown`、`Home`、`End`、`Tab`、`Enter`、`Space`、`Backspace`、`Delete`、`Insert`、`Up`、`Down`、`Left`、`Right` です。
+- 文字を打つだけのキーを奪わないよう、`Shift` 以外の修飾キーが、1 つは要ります。
+- 空の文字列 (`""`) にすると、その操作にキーを割り当てません。
+- 解釈できない割り当てと、すでに別の操作に割り当てたキーは、外して、理由を画面の上に表示します。
+
+- 設定ファイルを直して、ウィンドウに戻る (フォーカスする) と、読み直して反映します。
+  - フォント、文字の大きさ、スクロールバック、配色、キーの割り当ては、開いている画面にも、すぐ反映します (動いているシェルは、そのままです)。
+  - 読み直したときに読めなかったら、使っていた設定のまま、理由を表示します。
+- シェルと引数と作業ディレクトリは、新しいタブや分割した画面を開くたびに読みます。
+
+### タブごとにシェルを選ぶ (Windows)
+
+Windows では、タブ (または `+`) を右クリックすると、シェルを選ぶメニューが出ます。選んだシェルで、新しいタブを開きます。
+
+- メニューには、`cmd.exe` と、見つかった MinGW 系のシェル (`Git Bash`、`MSYS2`、`MSYS2 MinGW64`、`MSYS2 UCRT64`、`MinGW (MSYS 1.0)`) を出します。
+- 選んだシェルには、設定の `shellArgs` を渡しません (`bash` は、ログインシェルで起動します)。
+- 新しいタブを、`+` やキーで開いたときは、設定の `shell` (無ければ `cmd.exe`) です。
+- 分割した画面は、設定の `shell` で起動します。
+- Windows 以外では、メニューを出しません。
+
+### Windows で MinGW のシェルを使う
+
+Windows に MSYS2、MinGW、Git for Windows が入っているときは、`shell` に次の名前を書くと、その `bash` を使えます。
+
+| 名前 | シェル | 探す場所 |
+| :--- | :--- | :--- |
+| `msys2` | MSYS2 の `bash` (`MSYSTEM=MSYS`) | 環境変数 `MSYS2_ROOT`、`C:\msys64`、`C:\msys32` の `usr\bin\bash.exe` |
+| `mingw64` | MSYS2 の MinGW64 環境 (`MSYSTEM=MINGW64`) | 上と同じ。`mingw64\bin` に `gcc.exe` か `make.exe` があるとき |
+| `ucrt64` | MSYS2 の UCRT64 環境 (`MSYSTEM=UCRT64`) | 上と同じ。`ucrt64\bin` に `gcc.exe` か `make.exe` があるとき |
+| `git-bash` | Git for Windows の `bash` | `Git\bin\bash.exe` (`ProgramFiles`、`ProgramFiles(x86)`、`%LOCALAPPDATA%\Programs` の下) |
+| `mingw-msys` | 古い MinGW の MSYS 1.0 の `bash` | `C:\MinGW\msys\1.0\bin\bash.exe` |
+| `mingw` | `mingw64`、`mingw-msys`、`git-bash` のうち、最初に見つかったもの | |
+
+```json
+{
+  "shell": "mingw64"
+}
+```
+
+- ログインシェル (`--login -i`) で起動します。`shellArgs` を書くと、それを使います。
+- 環境変数 `CHERE_INVOKING=1` を設定するので、`cwd` で指定したディレクトリで始まります。
+- 名前のシェルが見つからないときは、見つかったシェルの名前を、画面の上に表示します。
+- 名前ではなく、`bash.exe` のパスを書いても、使えます (その場合は、引数と環境変数を足しません)。
+- 名前を書かないときは、これまでどおり `COMSPEC` (`cmd.exe`) です。
+- 起動時に、書式が正しくないときや、読めないときは、既定の設定で動き、理由を画面の上に表示します。
+
+## ログ
+
+ログは、標準エラー出力と、ログファイルの両方に出ます。
+
+| OS | ログファイル |
+| :--- | :--- |
+| Linux | `~/.local/share/rsterminal/logs/rsterminal.log` |
+| macOS | `~/Library/Application Support/rsterminal/logs/rsterminal.log` |
+| Windows | `%LOCALAPPDATA%\rsterminal\logs\rsterminal.log` |
+
+- 1 ファイルが 5 MB を超えると、世代を送ります (`rsterminal.log.1` から `.3` まで残します)。
+- デバッグ版 (`npm run tauri:dev`) はデバッグ以上、リリース版は情報以上を出します。環境変数 `RUST_LOG` で、レベルを変えられます (例: `RUST_LOG=debug`)。
+- 画面側 (フロントエンド) のログも、同じファイルに、`front/<機能名>` の場所で残ります。
+- 端末の入出力の内容は、ログに書きません。
 
 今後の予定は [TODO.md](TODO.md) を参照してください。
+
+## インストール
+
+[リリース](https://github.com/sluchin/rs-terminal/releases) から、OS に合うファイルをダウンロードします。
+
+| OS | ファイル |
+| :--- | :--- |
+| Linux | `.deb`、`.rpm`、`.AppImage` |
+| Windows | `_x64-setup.exe`、`.msi`、`_windows_x64_portable.zip` (インストール不要) |
+| macOS | `.dmg` (Apple シリコンと Intel の両方) |
+
+アプリは、署名と公証をしていません。そのため、初回の起動で、OS が警告を出します。次の手順で、起動できます。
+
+- Windows: 「WindowsによってPCが保護されました」と出たら、「詳細情報」を押して、「実行」を押します。
+- macOS: 「開発元を確認できません」と出たら、アプリを右クリックして、「開く」を選びます。それでも開けないときは、次のコマンドで、隔離の属性を外します。
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/rsterminal.app
+  ```
+
+- Linux: 警告は出ません。`.AppImage` は、実行権限を付けます (`chmod +x rsterminal_*.AppImage`)。
 
 ## クイックスタート (開発)
 
