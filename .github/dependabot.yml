@@ -47,6 +47,10 @@ updates:
       - "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # dtolnay/rust-toolchain の版は, Rust の版そのもの (ci.yml の coverage ジョブで固定している).
+      # 存在しない版 (1.120.0 など) に上げて失敗するので, 手で更新する.
+      - dependency-name: "dtolnay/rust-toolchain"
     commit-message:
       prefix: "ci"
       include: "scope"
