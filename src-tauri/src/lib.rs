@@ -5,12 +5,40 @@
 
 /// フロントエンドと通信する IPC コマンドを提供するモジュール.
 pub mod commands;
+/// 設定ファイルを読み込むモジュール.
+pub mod config;
+/// 標準エラー出力とログファイルへのログ出力を設定するモジュール.
+pub mod logging;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
+/// 起動するシェルを決めるモジュール (MinGW 系の bash を含む).
+pub mod shell;
+
+/// フロントエンドと通信する IPC コマンドの Specta ビルダーを構築します.
+///
+/// フロントエンドの型 (`src/bindings.ts`) は, このビルダーから作ります (`npm run bindings:generate`).
+///
+/// # Returns
+///
+/// 登録済みの全 IPC コマンドを含む [`tauri_specta::Builder`].
+pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
+        // 失敗したコマンドは, エラー (文字列) で Promise を reject する
+        .error_handling(tauri_specta::ErrorHandlingMode::Throw)
+        .commands(tauri_specta::collect_commands![
+            commands::pty::start_pty::<tauri::Wry>,
+            commands::pty::list_shells,
+            commands::pty::write_pty,
+            commands::pty::resize_pty,
+            commands::pty::stop_pty,
+            commands::config::load_config,
+            commands::frontend_log::log_frontend_message,
+        ])
+}
 
 /// アプリケーションを起動して, イベントループを実行します.
 ///
-/// ログレベルは環境変数 `RUST_LOG` で変更できます (既定は, デバッグ版はデバッグ以上, リリース版は情報以上).
+/// ログは標準エラー出力とログファイルへ出します (`logging` モジュール). レベルは環境変数 `RUST_LOG` で変更できます.
 ///
 /// # Panics
 ///
@@ -18,22 +46,17 @@ pub mod pty;
 // Tauri のイベントループを起動するもので, cargo test では検証できない.
 #[cfg(not(tarpaulin_include))]
 pub fn run() {
-    let default_level = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "info"
-    };
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_level))
-        .init();
-    log::info!("起動: rsterminal {}", env!("CARGO_PKG_VERSION"));
+    logging::init_logging();
+    let specta = specta_builder();
     tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(pty::PtyState::default())
-        .invoke_handler(tauri::generate_handler![
-            commands::pty::start_pty,
-            commands::pty::write_pty,
-            commands::pty::resize_pty,
-            commands::pty::stop_pty,
-        ])
+        .manage(config::ConfigPath::default_location())
+        .invoke_handler(specta.invoke_handler())
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/test_lib.rs"]
+mod tests;

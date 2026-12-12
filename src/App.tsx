@@ -1,17 +1,195 @@
-import type { ReactElement } from "react";
-import TerminalView from "@/components/TerminalView";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  type ReactElement,
+} from "react";
+import log from "loglevel";
+import PaneTree from "@/components/PaneTree";
+import TabBar from "@/components/TabBar";
+import { ConfigContext } from "@/configContext";
+import { buildKeymap, isPaneCommand, shortcutAction } from "@/keymap";
+import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
+import { createLayoutState, layoutReducer, leaves, type Tab } from "@/layout";
+import {
+  listShells,
+  loadConfig,
+  quitApp,
+  type ConfigResult,
+  type ShellChoice,
+} from "@/services/tauriApi";
 
 /**
  * アプリケーションのルートコンポーネント.
  *
- * ウィンドウ全体に, 端末を 1 つ表示します.
+ * 設定を読み込んでから, タブの一覧と, タブごとに分割した端末を表示する.
+ * 見えていないタブの端末も, 消さずに残す. キーの割り当ては, 設定の `keybindings` で決める ({@link buildKeymap}).
+ * 設定ファイルを読めなかったときと, 解釈できないキーの割り当てがあったときは, 理由を上に表示する.
  *
- * @returns 端末を含む画面.
+ * @returns 画面全体.
  */
-export default function App(): ReactElement {
+export default function App(): ReactElement | null {
+  const [state, dispatch] = useReducer(
+    layoutReducer,
+    undefined,
+    createLayoutState,
+  );
+  const [loaded, setLoaded] = useState<ConfigResult | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  // 閉じたメッセージ. 別のメッセージになったら、また表示する.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  // 新しいタブで選べるシェル (右クリックのメニュー). 取れなくても, 既定のシェルで使える.
+  const [shells, setShells] = useState<ShellChoice[]>([]);
+  // 端末が登録する, 画面ごとの処理 (コピー, 貼り付け, 検索). 作り直さない.
+  const [registry] = useState<PaneRegistry>(() => new Map());
+
+  useEffect(() => {
+    loadConfig()
+      .then(setLoaded)
+      .catch((e) => {
+        log.error("load_config failed", e);
+        setFailure(String(e));
+      });
+  }, []);
+
+  // 設定ファイルを直したあと、ウィンドウに戻ったときに、読み直して反映する.
+  useEffect(() => {
+    const reload = (): void => {
+      loadConfig()
+        .then((next) =>
+          setLoaded((prev) => {
+            if (prev === null) return next;
+            // 読めなかったときは、使っていた設定のまま、理由だけ知らせる
+            if (next.error !== null) {
+              return { config: prev.config, error: next.error };
+            }
+            // 変わっていなければ、作り直さない
+            return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+          }),
+        )
+        .catch((e) => log.error("load_config failed", e));
+    };
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, []);
+
+  useEffect(() => {
+    listShells()
+      .then(setShells)
+      .catch((e) => log.error("list_shells failed", e));
+  }, []);
+
+  const keymap = useMemo(
+    () => (loaded === null ? null : buildKeymap(loaded.config.keybindings)),
+    [loaded],
+  );
+
+  useEffect(() => {
+    if (keymap === null) return;
+    // 端末 (xterm.js) より先に受け取り, 割り当てたキーは端末へ渡さない.
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const action = shortcutAction(event, keymap);
+      if (action) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isPaneCommand(action)) {
+          // 選んでいる画面だけに届ける. 非同期の失敗 (クリップボードなど) は, 端末が記録する.
+          const tab = state.tabs.find((t) => t.id === state.activeTabId) as Tab;
+          void registry.get(tab.activePane)?.[action.type]();
+        } else {
+          dispatch(action);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [keymap, state, registry]);
+
+  /**
+   * 画面のシェルが終わったとき. 最後の 1 つなら, ウィンドウごと終了して, それ以外は, その画面を閉じる.
+   *
+   * @param paneId - シェルが終わった画面の ID.
+   */
+  const exitPane = (paneId: number): void => {
+    const onlyPane =
+      state.tabs.length === 1 && leaves(state.tabs[0].root).length === 1;
+    if (onlyPane) {
+      quitApp().catch((e) => log.error("quit failed", e));
+    } else {
+      dispatch({ type: "closePane", paneId });
+    }
+  };
+
+  if (failure !== null) {
+    return (
+      <main className="app">
+        <div role="alert" className="config-error">
+          {`設定を読み込めない: ${failure}`}
+        </div>
+      </main>
+    );
+  }
+  if (loaded === null || keymap === null) return null;
+
+  const messages = [
+    ...(loaded.error === null ? [] : [loaded.error]),
+    ...keymap.errors,
+  ];
+  const messageKey = messages.join("\n");
+
   return (
-    <main className="app">
-      <TerminalView />
-    </main>
+    <ConfigContext.Provider value={loaded.config}>
+      <PaneRegistryContext.Provider value={registry}>
+        <main className="app" style={{ background: loaded.config.background }}>
+          {messages.length > 0 && dismissed !== messageKey && (
+            <div role="alert" className="config-error">
+              <div>
+                {messages.map((message) => (
+                  <div key={message}>{message}</div>
+                ))}
+              </div>
+              <button onClick={() => setDismissed(messageKey)}>閉じる</button>
+            </div>
+          )}
+          <TabBar
+            tabs={state.tabs}
+            activeId={state.activeTabId}
+            onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
+            onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
+            onNew={() => dispatch({ type: "newTab" })}
+            onNewWithShell={(shell) => dispatch({ type: "newTab", shell })}
+            shells={shells}
+            onMove={(tabId, toIndex) =>
+              dispatch({ type: "moveTab", tabId, toIndex })
+            }
+          />
+          <div className="tab-panels">
+            {state.tabs.map((tab) => (
+              <div
+                key={tab.id}
+                className={
+                  tab.id === state.activeTabId
+                    ? "tab-panel tab-panel-active"
+                    : "tab-panel"
+                }
+              >
+                <PaneTree
+                  node={tab.root}
+                  activePane={
+                    tab.id === state.activeTabId ? tab.activePane : null
+                  }
+                  onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
+                  onExit={(paneId) => exitPane(paneId)}
+                  onResize={(path, ratio) =>
+                    dispatch({ type: "resize", tabId: tab.id, path, ratio })
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </main>
+      </PaneRegistryContext.Provider>
+    </ConfigContext.Provider>
   );
 }

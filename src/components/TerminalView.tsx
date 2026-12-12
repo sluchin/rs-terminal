@@ -1,47 +1,131 @@
-import { useEffect, useRef, type ReactElement } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+} from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import log from "loglevel";
+import ContextMenu from "@/components/ContextMenu";
+import { ConfigContext } from "@/configContext";
+import { PaneRegistryContext, type PaneHandle } from "@/paneRegistry";
+import type { Config } from "@/services/tauriApi";
 import {
   onPtyExit,
   onPtyOutput,
+  readClipboard,
   resizePty,
   startPty,
   stopPty,
+  writeClipboard,
   writePty,
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
 
-/** 端末の文字の大きさ (px). */
-const FONT_SIZE = 14;
-/** 端末の色. */
-const THEME = { background: "#181a20", foreground: "#e6e6e6" };
-/** シェルが終了したときに, 端末に表示する文字列. */
-const EXIT_MESSAGE = "\r\n[プロセスが終了しました]\r\n";
+/** {@link TerminalView} の引数. */
+export interface TerminalViewProps {
+  /** 疑似端末の ID. 表示するあいだ, 変えない. */
+  id: number;
+  /** この画面で使うシェル. 無ければ, 設定のシェル. 表示するあいだ, 変えない. */
+  shell?: string;
+  /** キー入力を受ける画面か. そうなったら, 端末にフォーカスを移す. */
+  active: boolean;
+  /** 疑似端末の中のプロセスが終了したときに呼ぶ. */
+  onExit: () => void;
+}
 
 /**
  * 端末 (xterm.js) を表示して, バックエンドの疑似端末とつなぐコンポーネント.
  *
+ * 文字のフォントと大きさ、配色は、設定 ({@link ConfigContext}) に従う.
+ * 検索の入力欄を持つ (キー操作の `find` で開く. Enter で次, Shift+Enter で前, Esc で閉じる).
+ * 選んだ文字列のコピーと貼り付けは, キー操作 (`copy`, `paste`) で行う.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
  * 表示の大きさが変わったら, 端末と疑似端末の大きさを合わせる.
  * 消えるときに, 疑似端末を終了する.
  *
+ * @param props - {@link TerminalViewProps}.
  * @returns 端末を載せる要素.
  */
-export default function TerminalView(): ReactElement {
+export default function TerminalView({
+  id,
+  shell,
+  active,
+  onExit,
+}: TerminalViewProps): ReactElement {
+  // 設定を読み込んだあとにだけ表示する (App が保証する)
+  const config = useContext(ConfigContext) as Config;
+  const registry = useContext(PaneRegistryContext);
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<SearchAddon | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [regex, setRegex] = useState(false);
+  // 検索を開く操作の回数. 開いたままでも, 入力欄にフォーカスを戻すために数える.
+  const [findRequests, setFindRequests] = useState(0);
+  const terminalRef = useRef<Terminal | null>(null);
+  const handleRef = useRef<PaneHandle | null>(null);
+  // 右クリックのメニュー. 開いた位置と, そのときにコピーできるか.
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    canCopy: boolean;
+  } | null>(null);
+  const onExitRef = useRef(onExit);
+  // 端末を作るときの設定. 作ったあとの変更は, 下の別の effect で反映する (シェルは作り直さない).
+  const configRef = useRef(config);
+  // 大きさに合わせて、端末と疑似端末の行数と桁数を直す.
+  const refitRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    onExitRef.current = onExit;
+  }, [onExit]);
+
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
 
   useEffect(() => {
     const container = containerRef.current as HTMLDivElement;
+    const config = configRef.current;
     const terminal = new Terminal({
-      fontSize: FONT_SIZE,
-      theme: THEME,
+      fontFamily: config.fontFamily,
+      fontSize: config.fontSize,
+      scrollback: config.scrollback,
+      theme: { background: config.background, foreground: config.foreground },
       cursorBlink: true,
     });
     const fit = new FitAddon();
     terminal.loadAddon(fit);
+    const search = new SearchAddon();
+    terminal.loadAddon(search);
+    searchRef.current = search;
     terminal.open(container);
     fit.fit();
+    terminalRef.current = terminal;
+    const handle: PaneHandle = {
+      find: () => {
+        setSearching(true);
+        setFindRequests((count) => count + 1);
+      },
+      copy: async () => {
+        const text = terminal.getSelection();
+        if (text !== "") await writeClipboard(text);
+      },
+      paste: async () => {
+        terminal.paste(await readClipboard());
+      },
+    };
+    handleRef.current = handle;
+    registry?.set(id, handle);
 
     // 開発時の StrictMode では, 作成と破棄が続けて起きる. 破棄のあとに届いた結果は捨てる.
     let disposed = false;
@@ -55,32 +139,212 @@ export default function TerminalView(): ReactElement {
     };
 
     const input = terminal.onData((data) => {
-      writePty(data).catch((e) => log.error("write_pty failed", e));
+      writePty(id, data).catch((e) => log.error("write_pty failed", e));
     });
-    onPtyOutput((text) => terminal.write(text)).then(keep);
-    onPtyExit(() => terminal.write(EXIT_MESSAGE)).then(keep);
-    startPty(terminal.rows, terminal.cols).catch((e) => {
-      log.error("start_pty failed", e);
-      terminal.write(`\r\n[起動に失敗しました: ${String(e)}]\r\n`);
-    });
+    // 出力を取りこぼさないよう, 受け取りの登録をしてから, シェルを起動する.
+    const listening = Promise.all([
+      onPtyOutput(id, (text) => terminal.write(text)).then(keep),
+      onPtyExit(id, () => onExitRef.current()).then(keep),
+    ]);
+    listening
+      // 受け取りの登録が終わる前に消えたときは, 起動しない (起動しても, 止める者がいない).
+      .then(() => {
+        if (!disposed)
+          return startPty(id, terminal.rows, terminal.cols, shell ?? null);
+      })
+      .catch((e) => {
+        log.error("start_pty failed", e);
+        terminal.write(`\r\n[起動に失敗しました: ${String(e)}]\r\n`);
+      });
 
-    const observer = new ResizeObserver(() => {
+    const refit = (): void => {
       fit.fit();
-      resizePty(terminal.rows, terminal.cols).catch((e) =>
+      resizePty(id, terminal.rows, terminal.cols).catch((e) =>
         log.debug("resize_pty failed", e),
       );
-    });
+    };
+    refitRef.current = refit;
+    const observer = new ResizeObserver(refit);
     observer.observe(container);
 
     return () => {
       disposed = true;
+      terminalRef.current = null;
+      searchRef.current = null;
+      handleRef.current = null;
+      registry?.delete(id);
       observer.disconnect();
       input.dispose();
       unlisteners.forEach((unlisten) => unlisten());
-      stopPty().catch((e) => log.debug("stop_pty failed", e));
+      stopPty(id).catch((e) => log.debug("stop_pty failed", e));
       terminal.dispose();
     };
+  }, [id, shell, registry]);
+
+  // 表示の設定を直したら、動いているシェルはそのままで、見た目だけ変える.
+  useEffect(() => {
+    const terminal = terminalRef.current as Terminal;
+    terminal.options.fontFamily = config.fontFamily;
+    terminal.options.fontSize = config.fontSize;
+    terminal.options.scrollback = config.scrollback;
+    terminal.options.theme = {
+      background: config.background,
+      foreground: config.foreground,
+    };
+    (refitRef.current as () => void)();
+  }, [
+    config.fontFamily,
+    config.fontSize,
+    config.scrollback,
+    config.background,
+    config.foreground,
+  ]);
+
+  useEffect(() => {
+    if (active) terminalRef.current?.focus();
+  }, [active]);
+
+  useEffect(() => {
+    if (findRequests > 0) {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }
+  }, [findRequests]);
+
+  const closeSearch = (): void => {
+    setSearching(false);
+    searchRef.current?.clearDecorations();
+    terminalRef.current?.focus();
+  };
+
+  /** 検索の方向と, 区別の設定で, 検索する. */
+  const runSearch = (
+    text: string,
+    direction: "next" | "previous",
+    options: { caseSensitive: boolean; regex: boolean; incremental?: boolean },
+  ): void => {
+    const search = searchRef.current;
+    if (direction === "next") search?.findNext(text, options);
+    else search?.findPrevious(text, options);
+  };
+
+  const find = (direction: "next" | "previous"): void =>
+    runSearch(query, direction, { caseSensitive, regex });
+
+  /** 区別の設定を切り替えて, 入力済みの文字列を, 設定し直して検索する. */
+  const toggle = (name: "caseSensitive" | "regex"): void => {
+    const next = {
+      caseSensitive: name === "caseSensitive" ? !caseSensitive : caseSensitive,
+      regex: name === "regex" ? !regex : regex,
+    };
+    setCaseSensitive(next.caseSensitive);
+    setRegex(next.regex);
+    if (query !== "") runSearch(query, "next", next);
+  };
+
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === "Escape") {
+      closeSearch();
+    } else if (event.key === "Enter" && query !== "") {
+      find(event.shiftKey ? "previous" : "next");
+    }
+  };
+
+  const onContextMenu = (event: MouseEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setMenu({
+      x: event.clientX,
+      y: event.clientY,
+      canCopy: (terminalRef.current as Terminal).getSelection() !== "",
+    });
+  };
+
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    terminalRef.current?.focus();
   }, []);
 
-  return <div ref={containerRef} className="terminal-view" />;
+  const report = (name: string) => (e: unknown) =>
+    log.error(`${name} failed`, e);
+
+  return (
+    <div className="terminal-wrapper" onContextMenu={onContextMenu}>
+      <div ref={containerRef} className="terminal-view" />
+      {searching && (
+        <div className="search-bar" role="search">
+          <input
+            ref={searchInputRef}
+            aria-label="検索"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (event.target.value !== "") {
+                runSearch(event.target.value, "next", {
+                  caseSensitive,
+                  regex,
+                  incremental: true,
+                });
+              }
+            }}
+            onKeyDown={onSearchKeyDown}
+          />
+          <button
+            aria-label="大文字と小文字を区別する"
+            aria-pressed={caseSensitive}
+            onClick={() => toggle("caseSensitive")}
+          >
+            Aa
+          </button>
+          <button
+            aria-label="正規表現"
+            aria-pressed={regex}
+            onClick={() => toggle("regex")}
+          >
+            .*
+          </button>
+          <button
+            aria-label="前を検索"
+            disabled={query === ""}
+            onClick={() => find("previous")}
+          >
+            ↑
+          </button>
+          <button
+            aria-label="次を検索"
+            disabled={query === ""}
+            onClick={() => find("next")}
+          >
+            ↓
+          </button>
+          <button aria-label="検索を閉じる" onClick={closeSearch}>
+            ×
+          </button>
+        </div>
+      )}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={closeMenu}
+          items={[
+            {
+              label: "コピー",
+              disabled: !menu.canCopy,
+              onSelect: () =>
+                void handleRef.current?.copy().catch(report("copy")),
+            },
+            {
+              label: "貼り付け",
+              onSelect: () =>
+                void handleRef.current?.paste().catch(report("paste")),
+            },
+            {
+              label: "検索",
+              onSelect: () => handleRef.current?.find(),
+            },
+          ]}
+        />
+      )}
+    </div>
+  );
 }

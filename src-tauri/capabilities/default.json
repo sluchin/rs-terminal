@@ -7,9 +7,15 @@
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-close",
     "allow-start-pty",
+    "allow-list-shells",
     "allow-write-pty",
     "allow-resize-pty",
-    "allow-stop-pty"
+    "allow-stop-pty",
+    "allow-load-config",
+    "allow-log-frontend-message",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text"
   ]
 }

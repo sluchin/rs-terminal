@@ -35,6 +35,7 @@ npm run tauri:dev
 | `npm run tauri:dev` | 開発サーバーを起動して、アプリを開く |
 | `npm run tauri:build` | 配布用のパッケージを作る |
 | `npm run build` | フロントエンドをビルドする (`dist/`) |
+| `npm run bindings:generate` | Rust のコマンドから、フロントエンドの型 `src/bindings.ts` を作り直す |
 | `npm run test` | フロントエンドのテスト (Vitest) |
 | `npm run test:rust` | バックエンドのテスト (`cargo test`) |
 | `npm run test:all` | 両方のテスト |
@@ -51,10 +52,17 @@ npm run tauri:dev
 ```text
 rs-terminal/
 ├── src/                      フロントエンド (React / TypeScript)
-│   ├── components/           TerminalView.tsx (xterm.js の表示)
+│   ├── bindings.ts           tauri-specta が作る IPC の型 (手で編集しない)
+│   ├── configContext.ts      読み込んだ設定を、端末へ渡す
+│   ├── paneRegistry.ts       画面ごとの処理 (検索、コピー、貼り付け) の登録
+│   ├── keymap.ts             キーの割り当ての解釈と、キー入力の照合
+│   ├── layout.ts             タブと分割の状態 (reducer、分割の割合、タブの並べ替え)
+│   ├── components/           TerminalView.tsx (xterm.js の表示)、PaneTree.tsx (分割した画面)、TabBar.tsx (タブ)
 │   └── services/             tauriApi.ts (IPC の呼び出し)
 ├── tests/                    フロントエンドのテスト (src/ と同じ構成)
 ├── src-tauri/                バックエンド (Rust)
+│   ├── src/config.rs         設定ファイルの読み込み
+│   ├── src/shell.rs          起動するシェルの決定 (Windows の MinGW 系の bash の検出を含む)
 │   ├── src/pty.rs            疑似端末の起動、入出力、大きさの変更
 │   ├── src/commands/         IPC コマンド
 │   ├── tests/unit/           単体テスト (src/ と同じ構成)
@@ -67,19 +75,47 @@ rs-terminal/
 
 | コマンド | 内容 |
 | :--- | :--- |
-| `start_pty(rows, cols)` | シェルを疑似端末の中で起動する (起動済みなら置き換える) |
-| `write_pty(data)` | 疑似端末へ入力を送る |
-| `resize_pty(rows, cols)` | 疑似端末の大きさを変える |
-| `stop_pty()` | 疑似端末を終了する |
+| `start_pty(id, rows, cols)` | シェルを疑似端末の中で起動する (同じ ID が起動済みなら置き換える) |
+| `write_pty(id, data)` | 疑似端末へ入力を送る |
+| `resize_pty(id, rows, cols)` | 疑似端末の大きさを変える |
+| `stop_pty(id)` | 疑似端末を終了する |
+| `load_config()` | 設定ファイルを読み込む。読めなくても、既定の設定と理由を返す |
+
+疑似端末の ID は、フロントエンドが決めます。出力を受け取る側が、起動の前に登録できるようにするためです。
 
 | イベント | 内容 |
 | :--- | :--- |
-| `pty-output` | 疑似端末の出力 (文字列) |
-| `pty-exit` | 疑似端末の中のプロセスの終了 |
+| `pty-output` | 疑似端末の出力 (`{ id, data }`) |
+| `pty-exit` | 疑似端末の中のプロセスの終了 (`{ id }`) |
 
-新しいコマンドを足すときは、`#[tauri::command]` を付けて `src-tauri/src/lib.rs` の `generate_handler!` に登録し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。足し忘れると、`cargo test` の `test_capabilities_allow_every_command` が失敗します。
+新しいコマンドを足すときは、`#[tauri::command]` の後に `#[specta::specta]` を付けて、`src-tauri/src/lib.rs` の `specta_builder` の `collect_commands!` に登録します。そのあと `npm run bindings:generate` で `src/bindings.ts` を作り直し、`src-tauri/build.rs` の `COMMANDS` と `src-tauri/capabilities/default.json` に足します。作り直しや足し忘れがあると、`cargo test` の `test_specta_builder_bindings_up_to_date` か `test_capabilities_allow_every_command` が失敗します。
+
+## 検索、コピー、貼り付け
+
+- 検索は、xterm.js の検索アドオン (`@xterm/addon-search`) を使い、入力欄は `TerminalView` が持ちます。
+- コピーと貼り付けは、Tauri のクリップボードのプラグイン (`tauri-plugin-clipboard-manager`) を使います。権限は `capabilities/default.json` の `clipboard-manager:allow-read-text` と `clipboard-manager:allow-write-text` です。
+- 検索、コピー、貼り付けのキーは、選んでいる画面だけに届けます。端末は、表示するあいだ、画面の ID で処理を `PaneRegistry` に登録し、`App` が、選んでいる画面の処理を呼びます。
+
+## 設定ファイル
+
+利用者向けの説明は [README.md](../README.md) にあります。実装は次のとおりです。
+
+- `src-tauri/src/config.rs` の `load_from` が読みます。ファイルが無ければ既定値で、書式が正しくなければ、既定値と理由 (`ConfigResult.error`) を返します。
+- 場所は、アプリが管理する `ConfigPath` で決めます (既定は `dirs::config_dir()` の下の `rsterminal/config.json`)。テストでは、一時ファイルを指します。
+- キーの割り当ては、バックエンドは文字列のまま持ちます (`Keybindings`)。解釈と照合は、フロントエンドの `src/keymap.ts` が行い、解釈できない割り当ては、理由を画面に表示します。
+- フロントエンドは、起動時に `load_config` で 1 回読み、`ConfigContext` で端末へ渡します。シェルと引数と作業ディレクトリは、`start_pty` が、起動のたびに読みます。
 
 ## ログ
 
-- バックエンドは環境変数 `RUST_LOG` でレベルを変えられます (既定は、デバッグ版がデバッグ以上、リリース版が情報以上)。
-- フロントエンドは loglevel を使い、デバッグ版 (`npm run tauri:dev`) はデバッグ以上、リリース版は情報以上を出します。
+- バックエンドは `src-tauri/src/logging.rs` で、標準エラー出力とログファイル (`<データディレクトリ>/rsterminal/logs/rsterminal.log`。5 MB で世代送り、3 世代) へ出します。場所と見かたは [README.md](../README.md) にあります。
+- レベルは、環境変数 `RUST_LOG` で上書きできます (既定は、デバッグ版がデバッグ以上、リリース版が情報以上)。
+- フロントエンドは loglevel を使います。`src/services/logForwarder.ts` が、ログを開発者ツールのコンソールに加えて、`log_frontend_message` コマンドでバックエンドへ転送します (機能ごとのロガーの名前は `front/<名前>` になります)。
+- 端末の入出力の内容や、パスワードなどの秘密は、ログに書きません。
+
+## GitHub Actions
+
+| ワークフロー | 内容 |
+| :--- | :--- |
+| `ci.yml` | `main` への push と、すべての PR で実行する。`check` (整形、静的解析、テスト)、`coverage` (100% でなければ失敗)、`deploy-docs` (TypeDoc と `cargo doc` を GitHub Pages に公開) |
+| `release.yml` | `v*` のタグの push で、3 OS 向けにビルドして、GitHub Releases にドラフトを作る。手動でも実行できる (成果物は Artifacts) |
+| `debug-build.yml` | 手動で実行する。選んだ OS 向けのデバッグ版 (`tauri build --debug`) を作って、Artifacts に置く (14 日で消える) |

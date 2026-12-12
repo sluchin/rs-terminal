@@ -1,15 +1,461 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/TerminalView", () => ({
-  default: () => <div data-testid="terminal-view" />,
+const handles = vi.hoisted(() => ({
+  /** false なら、端末は処理を登録しない. */
+  register: true,
+  find: vi.fn(),
+  copy: vi.fn(),
+  paste: vi.fn(),
+}));
+
+vi.mock("@/components/TerminalView", async () => {
+  const { useContext, useEffect } = await import("react");
+  const { PaneRegistryContext } = await import("@/paneRegistry");
+  const MockTerminalView = ({
+    id,
+    active,
+    onExit,
+  }: {
+    id: number;
+    active: boolean;
+    onExit: () => void;
+  }) => {
+    const registry = useContext(PaneRegistryContext);
+    useEffect(() => {
+      // 選んでいる画面だけが、処理を持つ (どの画面に届いたかを、見分けるため)
+      if (!active || !handles.register) return;
+      registry?.set(id, {
+        find: () => handles.find(id),
+        copy: async () => handles.copy(id),
+        paste: async () => handles.paste(id),
+      });
+      return () => {
+        registry?.delete(id);
+      };
+    }, [registry, id, active]);
+    return (
+      <button
+        data-testid={`term-${id}`}
+        data-active={active}
+        onClick={onExit}
+      />
+    );
+  };
+  return { default: MockTerminalView };
+});
+
+vi.mock("@/services/tauriApi", () => ({
+  listShells: vi.fn(),
+  loadConfig: vi.fn(),
+  quitApp: vi.fn(),
 }));
 
 import App from "@/App";
+import {
+  listShells,
+  loadConfig,
+  quitApp,
+  type Config,
+  type Keybindings,
+} from "@/services/tauriApi";
+
+const DEFAULT_KEYBINDINGS: Keybindings = {
+  newTab: "Mod+Shift+T",
+  closePane: "Mod+Shift+W",
+  splitRow: "Mod+Shift+E",
+  splitColumn: "Mod+Shift+O",
+  nextTab: "Mod+PageDown",
+  prevTab: "Mod+PageUp",
+  moveTabNext: "Mod+Shift+PageDown",
+  moveTabPrev: "Mod+Shift+PageUp",
+  find: "Mod+Shift+F",
+  copy: "Mod+Shift+C",
+  paste: "Mod+Shift+V",
+};
+
+const config: Config = {
+  fontFamily: "monospace",
+  fontSize: 14,
+  scrollback: 10000,
+  background: "#181a20",
+  foreground: "#e6e6e6",
+  shell: null,
+  shellArgs: [],
+  cwd: null,
+  keybindings: DEFAULT_KEYBINDINGS,
+};
+
+/** 設定を読み込ませて、画面を表示する. */
+async function renderApp(
+  error: string | null = null,
+  keybindings: Partial<Keybindings> = {},
+): Promise<void> {
+  vi.mocked(loadConfig).mockResolvedValue({
+    config: {
+      ...config,
+      keybindings: { ...DEFAULT_KEYBINDINGS, ...keybindings },
+    },
+    error,
+  });
+  render(<App />);
+  await act(async () => {});
+}
+
+/** 端末の ID (テスト用の部品の data-testid から). */
+const paneId = (el: HTMLElement) =>
+  Number((el.dataset.testid as string).replace("term-", ""));
+const terms = () => screen.getAllByTestId(/^term-/);
+const ctrlShift = (code: string) =>
+  fireEvent.keyDown(window, { code, ctrlKey: true, shiftKey: true });
 
 describe("App", () => {
-  it("端末を表示する", () => {
+  beforeEach(() => {
+    handles.register = true;
+    vi.clearAllMocks();
+    vi.mocked(listShells).mockResolvedValue([]);
+  });
+
+  it("設定を読み込むまでは、何も表示しない", () => {
+    vi.mocked(loadConfig).mockReturnValue(new Promise(() => {}));
+    const { container } = render(<App />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("読み込んだ背景の色を、画面に使う", async () => {
+    await renderApp();
+    expect(document.querySelector(".app")).toHaveStyle({
+      background: "#181a20",
+    });
+  });
+
+  it("設定を読めなかった理由を表示して、閉じられる", async () => {
+    await renderApp("設定ファイルの書式が正しくない");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "設定ファイルの書式が正しくない",
+    );
+    fireEvent.click(screen.getByText("閉じる"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  describe("ウィンドウに戻ったときの、設定の読み直し", () => {
+    const focusWith = async (
+      next: Partial<Config>,
+      error: string | null = null,
+    ) => {
+      vi.mocked(loadConfig).mockResolvedValue({
+        config: { ...config, keybindings: DEFAULT_KEYBINDINGS, ...next },
+        error,
+      });
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+    };
+
+    it("設定が変わっていたら、反映する", async () => {
+      await renderApp();
+      await focusWith({ background: "#000000" });
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#000000",
+      });
+    });
+
+    it("最初の読み込みが終わる前に戻ったら、その結果を使う", async () => {
+      vi.mocked(loadConfig).mockReturnValue(new Promise(() => {}));
+      render(<App />);
+      await focusWith({ background: "#123456" });
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#123456",
+      });
+    });
+
+    it("変わっていなければ、何も変えない", async () => {
+      await renderApp();
+      const before = terms().length;
+      await focusWith({});
+      expect(terms()).toHaveLength(before);
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#181a20",
+      });
+    });
+
+    it("読めなかったときは、使っていた設定のまま、理由を表示する", async () => {
+      await renderApp();
+      await focusWith(
+        { background: "#000000" },
+        "設定ファイルの書式が正しくない",
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "設定ファイルの書式が正しくない",
+      );
+      expect(document.querySelector(".app")).toHaveStyle({
+        background: "#181a20",
+      });
+    });
+
+    it("閉じた理由と違う理由なら、また表示する", async () => {
+      await renderApp("理由 1");
+      fireEvent.click(screen.getByText("閉じる"));
+      await focusWith({}, "理由 2");
+      expect(screen.getByRole("alert")).toHaveTextContent("理由 2");
+    });
+
+    it("読み直しに失敗しても、画面はそのまま", async () => {
+      await renderApp();
+      vi.mocked(loadConfig).mockRejectedValue("boom");
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(terms()).toHaveLength(1);
+    });
+
+    it("消えたあとは、フォーカスで読み直さない", async () => {
+      vi.mocked(loadConfig).mockResolvedValue({ config, error: null });
+      const { unmount } = render(<App />);
+      await act(async () => {});
+      unmount();
+      vi.mocked(loadConfig).mockClear();
+      window.dispatchEvent(new Event("focus"));
+      expect(loadConfig).not.toHaveBeenCalled();
+    });
+  });
+
+  it("読めたら、理由は表示しない", async () => {
+    await renderApp();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("設定したキーの割り当てで、操作する", async () => {
+    await renderApp(null, { newTab: "Alt+N" });
+    fireEvent.keyDown(window, { code: "KeyN", altKey: true });
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    // 置き換えた古い割り当ては、効かない
+    ctrlShift("KeyT");
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("解釈できないキーの割り当ては、理由を表示する", async () => {
+    await renderApp(null, { newTab: "Mod+Foo" });
+    expect(screen.getByRole("alert")).toHaveTextContent("newTab");
+    expect(screen.getByRole("alert")).toHaveTextContent("Foo");
+  });
+
+  it("設定の読み込みの理由と、キーの割り当ての理由を、まとめて表示する", async () => {
+    await renderApp("設定ファイルの書式が正しくない", { newTab: "Mod+Foo" });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("設定ファイルの書式が正しくない");
+    expect(alert).toHaveTextContent("newTab");
+  });
+
+  it("検索、コピー、貼り付けのキーは、選んでいる画面へ届ける", async () => {
+    await renderApp();
+    const id = paneId(terms()[0]);
+    ctrlShift("KeyF");
+    ctrlShift("KeyC");
+    ctrlShift("KeyV");
+    expect(handles.find).toHaveBeenCalledWith(id);
+    expect(handles.copy).toHaveBeenCalledWith(id);
+    expect(handles.paste).toHaveBeenCalledWith(id);
+  });
+
+  it("画面を分けたら、新しく選んだ画面へ届ける", async () => {
+    await renderApp();
+    ctrlShift("KeyE");
+    ctrlShift("KeyF");
+    expect(handles.find).toHaveBeenLastCalledWith(paneId(terms()[1]));
+  });
+
+  it("処理を登録していない画面には、何も届けない", async () => {
+    handles.register = false;
+    await renderApp();
+    ctrlShift("KeyF");
+    expect(handles.find).not.toHaveBeenCalled();
+  });
+
+  it("設定の読み込みが失敗したら、その旨を表示する", async () => {
+    vi.mocked(loadConfig).mockRejectedValue("boom");
     render(<App />);
-    expect(screen.getByTestId("terminal-view")).toBeInTheDocument();
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("最初は、タブが 1 つで、端末が 1 つ", async () => {
+    await renderApp();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("+ で、タブを足す。見えていないタブの端末も残す", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(terms()).toHaveLength(2);
+    expect(document.querySelectorAll(".tab-panel-active")).toHaveLength(1);
+  });
+
+  it("タブを選ぶと、そのタブが見える", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    fireEvent.click(screen.getByText("端末 1"));
+    const panels = document.querySelectorAll(".tab-panel");
+    expect(panels[0]).toHaveClass("tab-panel-active");
+  });
+
+  it("× で、タブを閉じる", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    fireEvent.click(screen.getByLabelText("端末 1 を閉じる"));
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+
+  it("端末が終了したら、その画面を閉じる", async () => {
+    await renderApp();
+    ctrlShift("KeyE");
+    expect(terms()).toHaveLength(2);
+    fireEvent.click(terms()[1]);
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("タブを右クリックして、シェルを選ぶと、そのシェルの新しいタブを作る", async () => {
+    vi.mocked(listShells).mockResolvedValue([
+      { value: "cmd.exe", label: "cmd.exe" },
+      { value: "git-bash", label: "Git Bash" },
+    ]);
+    await renderApp();
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.click(screen.getByText("Git Bash で新しいタブ"));
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(screen.getAllByRole("tab")[1]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("シェルの一覧を取れなくても、記録するだけで、画面は使える", async () => {
+    vi.mocked(listShells).mockRejectedValue(new Error("no list"));
+    await renderApp();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("最後の 1 つの画面の端末が終了したら、ウィンドウを閉じて終了する", async () => {
+    vi.mocked(quitApp).mockResolvedValue(undefined);
+    await renderApp();
+    fireEvent.click(terms()[0]);
+    expect(quitApp).toHaveBeenCalledOnce();
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("タブが 2 つあれば、片方の端末が終了しても、終了しない", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    fireEvent.click(terms()[1]);
+    expect(quitApp).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+
+  it("ウィンドウを閉じられなかったら、記録するだけで、画面は残す", async () => {
+    vi.mocked(quitApp).mockRejectedValue(new Error("denied"));
+    await renderApp();
+    fireEvent.click(terms()[0]);
+    await vi.waitFor(() => expect(quitApp).toHaveBeenCalled());
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("画面を押すと、その画面を選ぶ", async () => {
+    await renderApp();
+    ctrlShift("KeyE");
+    const before = terms();
+    expect(before[1]).toHaveAttribute("data-active", "true");
+    fireEvent.mouseDown(before[0].parentElement as HTMLElement);
+    expect(terms()[0]).toHaveAttribute("data-active", "true");
+  });
+
+  it("キーで、タブと分割を操作する", async () => {
+    await renderApp();
+    ctrlShift("KeyT");
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    ctrlShift("KeyO");
+    expect(document.querySelector(".split-column")).not.toBeNull();
+    ctrlShift("KeyW");
+    expect(document.querySelector(".split-column")).toBeNull();
+    fireEvent.keyDown(window, { code: "PageUp", ctrlKey: true });
+    expect(document.querySelectorAll(".tab-panel")[0]).toHaveClass(
+      "tab-panel-active",
+    );
+  });
+
+  it("割り当てたキーは、端末へ渡さない", async () => {
+    await renderApp();
+    const event = new KeyboardEvent("keydown", {
+      code: "KeyT",
+      ctrlKey: true,
+      shiftKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("割り当てていないキーは、何もしない", async () => {
+    await renderApp();
+    const event = new KeyboardEvent("keydown", {
+      code: "KeyA",
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+
+  it("境界をドラッグすると、割合が変わる", async () => {
+    await renderApp();
+    ctrlShift("KeyE");
+    const split = document.querySelector(".split") as HTMLElement;
+    vi.spyOn(split, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 500,
+    } as DOMRect);
+    fireEvent.mouseDown(screen.getByRole("separator"));
+    fireEvent.mouseMove(window, { clientX: 300, clientY: 0 });
+    fireEvent.mouseUp(window);
+    const [first] = document.querySelectorAll(".split-child");
+    expect(first).toHaveStyle({ flex: "0.3 1 0" });
+  });
+
+  it("タブをドラッグして並べ替える", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("新しいタブ"));
+    const [first, second] = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.parentElement as HTMLElement);
+    first.getBoundingClientRect = () => ({ left: 0, right: 100 }) as DOMRect;
+    second.getBoundingClientRect = () => ({ left: 100, right: 200 }) as DOMRect;
+    fireEvent.mouseDown(second, { clientX: 150, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 50 });
+    fireEvent.mouseUp(window);
+    // 動かしたタブ (選んでいる方) が先頭になる. 名前は, 並びではなく, タブごとの番号のまま.
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "端末 2",
+      "端末 1",
+    ]);
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("キーで、タブを動かす", async () => {
+    await renderApp();
+    ctrlShift("KeyT");
+    ctrlShift("PageUp");
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });

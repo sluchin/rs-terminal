@@ -1,18 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke, listen } = vi.hoisted(() => ({
+const { close, invoke, listen, readText, writeText } = vi.hoisted(() => ({
+  close: vi.fn(),
   invoke: vi.fn(),
   listen: vi.fn(),
+  readText: vi.fn(),
+  writeText: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ close }),
+}));
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  readText,
+  writeText,
+}));
 
 import {
+  loadConfig,
+  logFrontendMessage,
   onPtyExit,
+  listShells,
   onPtyOutput,
+  quitApp,
+  readClipboard,
   resizePty,
   startPty,
   stopPty,
+  writeClipboard,
   writePty,
 } from "@/services/tauriApi";
 
@@ -22,42 +38,104 @@ describe("tauriApi", () => {
     listen.mockReset();
   });
 
-  it("startPty は start_pty を行数と桁数つきで呼ぶ", async () => {
-    await startPty(24, 80);
-    expect(invoke).toHaveBeenCalledWith("start_pty", { rows: 24, cols: 80 });
+  it("logFrontendMessage は log_frontend_message を呼ぶ", async () => {
+    const entries = [
+      { level: "info" as const, time: 1, name: "", message: "m" },
+    ];
+    await logFrontendMessage(entries);
+    expect(invoke).toHaveBeenCalledWith("log_frontend_message", { entries });
+  });
+
+  it("quitApp はウィンドウを閉じる", async () => {
+    close.mockResolvedValue(undefined);
+    await quitApp();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("writeClipboard はクリップボードへ書く", async () => {
+    writeText.mockResolvedValue(undefined);
+    await writeClipboard("abc");
+    expect(writeText).toHaveBeenCalledWith("abc");
+  });
+
+  it("readClipboard はクリップボードを読む", async () => {
+    readText.mockResolvedValue("pasted");
+    expect(await readClipboard()).toBe("pasted");
+  });
+
+  it("loadConfig は load_config を呼んで、結果を返す", async () => {
+    const result = { config: { fontSize: 14 }, error: null };
+    invoke.mockResolvedValue(result);
+    expect(await loadConfig()).toBe(result);
+    expect(invoke).toHaveBeenCalledWith("load_config");
+  });
+
+  it("startPty はシェルを渡せる", async () => {
+    await startPty(3, 24, 80, "git-bash");
+    expect(invoke).toHaveBeenCalledWith("start_pty", {
+      id: 3,
+      rows: 24,
+      cols: 80,
+      shell: "git-bash",
+    });
+  });
+
+  it("listShells は list_shells を呼んで、結果を返す", async () => {
+    const list = [{ value: "cmd.exe", label: "cmd.exe" }];
+    invoke.mockResolvedValue(list);
+    expect(await listShells()).toBe(list);
+    expect(invoke).toHaveBeenCalledWith("list_shells");
+  });
+
+  it("startPty は start_pty を ID と行数と桁数つきで呼ぶ", async () => {
+    await startPty(3, 24, 80);
+    expect(invoke).toHaveBeenCalledWith("start_pty", {
+      id: 3,
+      rows: 24,
+      cols: 80,
+      shell: null,
+    });
   });
 
   it("writePty は write_pty を呼ぶ", async () => {
-    await writePty("ls\r");
-    expect(invoke).toHaveBeenCalledWith("write_pty", { data: "ls\r" });
+    await writePty(3, "ls\r");
+    expect(invoke).toHaveBeenCalledWith("write_pty", { id: 3, data: "ls\r" });
   });
 
   it("resizePty は resize_pty を呼ぶ", async () => {
-    await resizePty(30, 100);
-    expect(invoke).toHaveBeenCalledWith("resize_pty", { rows: 30, cols: 100 });
+    await resizePty(3, 30, 100);
+    expect(invoke).toHaveBeenCalledWith("resize_pty", {
+      id: 3,
+      rows: 30,
+      cols: 100,
+    });
   });
 
   it("stopPty は stop_pty を呼ぶ", async () => {
-    await stopPty();
-    expect(invoke).toHaveBeenCalledWith("stop_pty");
+    await stopPty(3);
+    expect(invoke).toHaveBeenCalledWith("stop_pty", { id: 3 });
   });
 
-  it("onPtyOutput は出力のイベントのペイロードを渡す", async () => {
+  it("onPtyOutput は、自分の ID の出力だけを渡す", async () => {
     const unlisten = vi.fn();
     listen.mockResolvedValue(unlisten);
     const handler = vi.fn();
-    expect(await onPtyOutput(handler)).toBe(unlisten);
+    expect(await onPtyOutput(3, handler)).toBe(unlisten);
     expect(listen.mock.calls[0][0]).toBe("pty-output");
-    listen.mock.calls[0][1]({ payload: "hello" });
+    listen.mock.calls[0][1]({ payload: { id: 4, data: "other" } });
+    expect(handler).not.toHaveBeenCalled();
+    listen.mock.calls[0][1]({ payload: { id: 3, data: "hello" } });
     expect(handler).toHaveBeenCalledWith("hello");
   });
 
-  it("onPtyExit は終了のイベントで呼ぶ", async () => {
+  it("onPtyExit は、自分の ID の終了だけを渡す", async () => {
     listen.mockResolvedValue(vi.fn());
     const handler = vi.fn();
-    await onPtyExit(handler);
+    await onPtyExit(3, handler);
     expect(listen.mock.calls[0][0]).toBe("pty-exit");
-    listen.mock.calls[0][1]({ payload: null });
+    listen.mock.calls[0][1]({ payload: { id: 4 } });
+    expect(handler).not.toHaveBeenCalled();
+    listen.mock.calls[0][1]({ payload: { id: 3 } });
     expect(handler).toHaveBeenCalledOnce();
   });
 });
