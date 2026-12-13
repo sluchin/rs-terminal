@@ -97,6 +97,24 @@ export function listShells(): Promise<ShellChoice[]> {
 }
 
 /**
+ * 新しいウィンドウを開く. 大きさなどは, 最初のウィンドウと同じ.
+ *
+ * @returns 開いたら解決する. 失敗したら, 理由の文字列で拒否する.
+ */
+export async function newWindow(): Promise<void> {
+  await commands.newWindow();
+}
+
+/**
+ * このウィンドウの名前を返す (最初のウィンドウは `main`, 新しいウィンドウは `w2`, `w3`, ...).
+ *
+ * @returns ウィンドウの名前.
+ */
+export function windowLabel(): string {
+  return getCurrentWindow().label;
+}
+
+/**
  * 疑似端末に文字列を書き込む (キー入力の送信).
  *
  * @param id - 疑似端末の ID.
@@ -164,7 +182,8 @@ export async function getAppInfo(): Promise<AppInfo> {
  * @returns 受け取りをやめる関数.
  */
 export function onAboutRequested(handler: () => void): Promise<UnlistenFn> {
-  return listen(EVENT_ABOUT, () => handler());
+  // このウィンドウに向けた通知だけを受け取る (ほかのウィンドウの「〜について」では, 開かない).
+  return getCurrentWindow().listen(EVENT_ABOUT, () => handler());
 }
 
 /** `pty-exit` のペイロード (バックエンドの `PtyExit`). */

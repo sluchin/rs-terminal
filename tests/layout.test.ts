@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   createLayoutState,
+  idBaseFor,
+  WINDOW_ID_SPAN,
   layoutReducer,
   leaves,
   removeLeaf,
@@ -273,6 +275,25 @@ describe("layoutReducer", () => {
     state = layoutReducer(state, { type: "closeTab", tabId: first.id });
     expect(state.tabs.map((t) => t.id)).toEqual([second.id]);
     expect(state.activeTabId).toBe(second.id);
+  });
+
+  it("createLayoutState は、基準より大きい番号から、ID を振る", () => {
+    const state = createLayoutState(5_000_000);
+    expect(state.tabs[0].id).toBe(5_000_001);
+    expect(state.activeTabId).toBe(5_000_001);
+    expect(state.tabs[0].activePane).toBe(5_000_002);
+    expect(state.nextId).toBe(5_000_003);
+    const next = layoutReducer(state, { type: "newTab" });
+    expect(next.tabs[1].id).toBe(5_000_003);
+  });
+
+  it("idBaseFor は、最初のウィンドウでは 0、新しいウィンドウでは、番号ごとに範囲を分ける", () => {
+    expect(idBaseFor("main")).toBe(0);
+    expect(idBaseFor("w2")).toBe(WINDOW_ID_SPAN);
+    expect(idBaseFor("w3")).toBe(2 * WINDOW_ID_SPAN);
+    // 名前が違えば、基準は 0 (想定していない名前でも、動く)
+    expect(idBaseFor("other")).toBe(0);
+    expect(idBaseFor("w")).toBe(0);
   });
 
   it("closeTab は、無いタブなら、変えない", () => {

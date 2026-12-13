@@ -73,6 +73,26 @@ body,
   color: #9aa0ad;
 }
 
+.tab-trailing {
+  display: flex;
+  margin-left: auto;
+}
+
+.app-menu-button {
+  background: none;
+  border: none;
+  color: #9aa0ad;
+  font: inherit;
+  font-size: 1.2em;
+  cursor: pointer;
+  padding: 2px 12px;
+}
+
+.app-menu-button:hover,
+.app-menu-button[aria-expanded="true"] {
+  color: #e6e6e6;
+}
+
 .tab-panels {
   position: relative;
   flex: 1 1 0;

@@ -9,7 +9,7 @@ pub mod commands;
 pub mod config;
 /// 標準エラー出力とログファイルへのログ出力を設定するモジュール.
 pub mod logging;
-/// ネイティブのメニューバー (ヘルプ > 「〜について」) を作るモジュール.
+/// ネイティブのメニューバーを作るモジュール (macOS のみ).
 pub mod menu;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
@@ -35,6 +35,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::pty::stop_pty,
             commands::config::load_config,
             commands::frontend_log::log_frontend_message,
+            commands::window::new_window::<tauri::Wry>,
         ])
 }
 
@@ -50,11 +51,16 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 pub fn run() {
     logging::init_logging();
     let specta = specta_builder();
-    tauri::Builder::default()
-        .plugin(tauri_plugin_clipboard_manager::init())
+    let builder = tauri::Builder::default();
+    // メニューバーは, macOS だけに置く (アプリのメニューが標準の場所). ほかの OS では, 画面の「≡」から開く.
+    #[cfg(target_os = "macos")]
+    let builder = builder
         .menu(menu::build)
-        .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
+        .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()));
+    builder
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(pty::PtyState::default())
+        .manage(commands::window::WindowCounter::default())
         .manage(config::ConfigPath::default_location())
         .invoke_handler(specta.invoke_handler())
         .run(tauri::generate_context!())

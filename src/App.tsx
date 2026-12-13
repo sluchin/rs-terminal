@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -7,21 +8,30 @@ import {
 } from "react";
 import log from "loglevel";
 import AboutDialog from "@/components/AboutDialog";
+import AppMenu from "@/components/AppMenu";
 import PaneTree from "@/components/PaneTree";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
 import { buildKeymap, isPaneCommand, shortcutAction } from "@/keymap";
 import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
-import { createLayoutState, layoutReducer, leaves, type Tab } from "@/layout";
+import {
+  createLayoutState,
+  idBaseFor,
+  layoutReducer,
+  leaves,
+  type Tab,
+} from "@/layout";
 import {
   getAppInfo,
   listShells,
   loadConfig,
+  newWindow,
   onAboutRequested,
   quitApp,
   type AppInfo,
   type ConfigResult,
   type ShellChoice,
+  windowLabel,
 } from "@/services/tauriApi";
 
 /**
@@ -36,7 +46,8 @@ import {
 export default function App(): ReactElement | null {
   const [state, dispatch] = useReducer(
     layoutReducer,
-    undefined,
+    // 疑似端末の ID は, 全ウィンドウで共有するので, ウィンドウごとに範囲を分ける.
+    idBaseFor(windowLabel()),
     createLayoutState,
   );
   const [loaded, setLoaded] = useState<ConfigResult | null>(null);
@@ -53,17 +64,20 @@ export default function App(): ReactElement | null {
   // 「〜について」のダイアログに出す, アプリの名前とバージョン. null なら, ダイアログを出さない.
   const [about, setAbout] = useState<AppInfo | null>(null);
 
-  // メニューの「〜について」が選ばれたら、名前とバージョンを読んで、ダイアログを出す.
+  // 名前とバージョンを読んで、「〜について」のダイアログを出す.
+  const showAbout = useCallback((): void => {
+    getAppInfo()
+      .then(setAbout)
+      .catch((e) => log.error("get app info failed", e));
+  }, []);
+
+  // macOS のメニューバーの「〜について」が選ばれたら、ダイアログを出す.
   useEffect(() => {
-    const unlisten = onAboutRequested(() => {
-      getAppInfo()
-        .then(setAbout)
-        .catch((e) => log.error("get app info failed", e));
-    });
+    const unlisten = onAboutRequested(showAbout);
     return () => {
       unlisten.then((stop) => stop());
     };
-  }, []);
+  }, [showAbout]);
 
   useEffect(() => {
     loadConfig()
@@ -197,6 +211,15 @@ export default function App(): ReactElement | null {
             shells={shells}
             onMove={(tabId, toIndex) =>
               dispatch({ type: "moveTab", tabId, toIndex })
+            }
+            trailing={
+              <AppMenu
+                onNewTab={() => dispatch({ type: "newTab" })}
+                onNewWindow={() =>
+                  newWindow().catch((e) => log.error("new window failed", e))
+                }
+                onAbout={showAbout}
+              />
             }
           />
           <div className="tab-panels">

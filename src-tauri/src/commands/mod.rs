@@ -6,3 +6,5 @@ pub mod config;
 pub mod frontend_log;
 /// 疑似端末の起動・入力・サイズ変更・終了のコマンド.
 pub mod pty;
+/// 新しいウィンドウを開くコマンド.
+pub mod window;

@@ -325,6 +325,28 @@ describe("TabBar の右クリックのメニュー", () => {
   });
 });
 
+describe("TabBar の右端", () => {
+  it("trailing を、タブ列の右端に出す。無ければ、出さない", () => {
+    const props = {
+      tabs: [{ id: 1, serial: 1 }],
+      activeId: 1,
+      onSelect: vi.fn(),
+      onClose: vi.fn(),
+      onRename: vi.fn(),
+      onCloseRight: vi.fn(),
+      onCloseOthers: vi.fn(),
+      onNew: vi.fn(),
+      onNewWithShell: vi.fn(),
+      shells: [] as ShellChoice[],
+      onMove: vi.fn(),
+    };
+    const { container, rerender } = render(<TabBar {...props} />);
+    expect(container.querySelector(".tab-trailing")).toBeNull();
+    rerender(<TabBar {...props} trailing={<span>右端</span>} />);
+    expect(container.querySelector(".tab-trailing")).toHaveTextContent("右端");
+  });
+});
+
 describe("tabLabel", () => {
   it("手で付けた名前、端末のタイトル、「端末 N」の順に使う", () => {
     expect(tabLabel({ id: 1, serial: 3, name: "作業", title: "vim" })).toBe(

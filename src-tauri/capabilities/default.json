@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Capability for the main window",
   "windows": [
-    "main"
+    "main",
+    "w*"
   ],
   "permissions": [
     "core:default",
@@ -15,6 +16,7 @@
     "allow-stop-pty",
     "allow-load-config",
     "allow-log-frontend-message",
+    "allow-new-window",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text"
   ]

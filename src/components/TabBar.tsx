@@ -4,6 +4,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import ContextMenu, { type ContextMenuItem } from "@/components/ContextMenu";
 import type { ShellChoice } from "@/services/tauriApi";
@@ -90,6 +91,8 @@ export interface TabBarProps {
   onNewWithShell: (shell: string) => void;
   /** 右クリックのメニューに出すシェル. 空なら, メニューを出さない. */
   shells: ShellChoice[];
+  /** タブ列の右端に置くもの (アプリのメニューのボタン). */
+  trailing?: ReactNode;
   /** タブをドラッグして, 別のタブの位置で放したときに, 動かすタブの ID と動かした先の位置で呼ぶ. */
   onMove: (id: number, toIndex: number) => void;
 }
@@ -115,6 +118,7 @@ export default function TabBar({
   onNewWithShell,
   shells,
   onMove,
+  trailing,
 }: TabBarProps): ReactElement {
   const tabs = useRef<(HTMLDivElement | null)[]>([]);
   const tabIds = items.map((item) => item.id);
@@ -299,6 +303,7 @@ export default function TabBar({
       >
         +
       </button>
+      {trailing !== undefined && <div className="tab-trailing">{trailing}</div>}
       {menu !== null && (
         <ContextMenu
           x={menu.x}

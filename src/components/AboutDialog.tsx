@@ -1,6 +1,8 @@
 import { useEffect, type ReactElement } from "react";
 import type { AppInfo } from "@/services/tauriApi";
 
+/** アプリの名前 (メニューの「〜について」の項目に出す). */
+export const APP_NAME = "rsterminal";
 /** ライセンスの名前 (`src-tauri/Cargo.toml` の `license`). */
 export const LICENSE = "GPL-3.0-or-later";
 /** ソースコードのリポジトリ. */

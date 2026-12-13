@@ -53,7 +53,9 @@ vi.mock("@/services/tauriApi", () => ({
   onAboutRequested: vi.fn(),
   listShells: vi.fn(),
   loadConfig: vi.fn(),
+  newWindow: vi.fn(),
   quitApp: vi.fn(),
+  windowLabel: vi.fn(),
 }));
 
 import App from "@/App";
@@ -61,8 +63,10 @@ import {
   getAppInfo,
   listShells,
   loadConfig,
+  newWindow,
   onAboutRequested,
   quitApp,
+  windowLabel,
   type Config,
   type Keybindings,
 } from "@/services/tauriApi";
@@ -124,6 +128,8 @@ describe("App", () => {
     handles.register = true;
     vi.clearAllMocks();
     vi.mocked(listShells).mockResolvedValue([]);
+    vi.mocked(windowLabel).mockReturnValue("main");
+    vi.mocked(newWindow).mockResolvedValue(undefined);
     vi.mocked(onAboutRequested).mockImplementation(async (handler) => {
       aboutHandler = handler;
       return unlistenAbout;
@@ -144,6 +150,49 @@ describe("App", () => {
     expect(screen.getByText("0.1.0")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("「≡」のメニューの「〜について」で、ダイアログを出す", async () => {
+    vi.mocked(getAppInfo).mockResolvedValue({
+      name: "rsterminal",
+      version: "0.3.0",
+    });
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "rsterminal について" }),
+    );
+    await act(async () => {});
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("0.3.0")).toBeInTheDocument();
+  });
+
+  it("「≡」のメニューの「新しいタブ」で、タブを足す", async () => {
+    await renderApp();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "新しいタブ" }));
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("「≡」のメニューの「新しいウィンドウ」で、新しいウィンドウを開く。失敗しても、画面は使える", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "新しいウィンドウ" }));
+    expect(newWindow).toHaveBeenCalledOnce();
+
+    vi.mocked(newWindow).mockRejectedValue(new Error("denied"));
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "新しいウィンドウ" }));
+    await act(async () => {});
+    expect(newWindow).toHaveBeenCalledTimes(2);
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("新しいウィンドウでは、疑似端末の ID を、ウィンドウごとの範囲から振る", async () => {
+    vi.mocked(windowLabel).mockReturnValue("w3");
+    await renderApp();
+    expect(paneId(terms()[0])).toBe(2 * 1_000_000 + 2);
   });
 
   it("名前とバージョンを読めなくても、ダイアログは出さず、画面は使える", async () => {

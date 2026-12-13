@@ -160,13 +160,36 @@ function createTab(id: number, serial: number, shell?: string): Tab {
   return { id, serial, root: leaf, activePane: id + 1 };
 }
 
+/** ウィンドウごとの, ID の幅. ウィンドウが違っても, 疑似端末の ID が重ならないようにする. */
+export const WINDOW_ID_SPAN = 1_000_000;
+
+/**
+ * ウィンドウの名前から, ID の基準を決める.
+ *
+ * 最初のウィンドウ (`main`) は 0. 新しいウィンドウ (`w2`, `w3`, ...) は, 番号 n に対して `(n - 1) * WINDOW_ID_SPAN`.
+ * 疑似端末の ID は, バックエンドが全ウィンドウで共有して使うので, ウィンドウごとに範囲を分ける.
+ *
+ * @param label - ウィンドウの名前.
+ * @returns ID の基準 (この値より大きい番号から振る).
+ */
+export function idBaseFor(label: string): number {
+  const match = /^w(\d+)$/.exec(label);
+  return match === null ? 0 : (Number(match[1]) - 1) * WINDOW_ID_SPAN;
+}
+
 /**
  * 最初の状態を作る. タブが 1 つ, 画面が 1 つある.
  *
+ * @param base - ID の基準 ([`idBaseFor`]). この値より大きい番号から振る.
  * @returns 最初の状態.
  */
-export function createLayoutState(): LayoutState {
-  return { tabs: [createTab(1, 1)], activeTabId: 1, nextId: 3, nextSerial: 2 };
+export function createLayoutState(base = 0): LayoutState {
+  return {
+    tabs: [createTab(base + 1, 1)],
+    activeTabId: base + 1,
+    nextId: base + 3,
+    nextSerial: 2,
+  };
 }
 
 /**

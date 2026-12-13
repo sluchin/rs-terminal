@@ -32,6 +32,44 @@ describe("ContextMenu", () => {
     expect(screen.getAllByRole("menuitem")).toHaveLength(2);
   });
 
+  it("align が right なら、x をメニューの右端にそろえる", () => {
+    render(
+      <ContextMenu
+        x={window.innerWidth - 10}
+        y={20}
+        align="right"
+        onClose={vi.fn()}
+        items={[{ label: "項目", onSelect: vi.fn() }]}
+      />,
+    );
+    const menu = screen.getByRole("menu");
+    expect(menu.style.right).toBe("10px");
+    expect(menu.style.left).toBe("");
+    expect(menu.style.top).toBe("20px");
+  });
+
+  it("ignoreRef の中を押しても、閉じない。そのほかの外を押すと、閉じる", () => {
+    const onClose = vi.fn();
+    const ref = { current: null as HTMLElement | null };
+    render(
+      <div>
+        <button ref={(el) => void (ref.current = el)}>opener</button>
+        <button>outside</button>
+        <ContextMenu
+          x={0}
+          y={0}
+          ignoreRef={ref}
+          onClose={onClose}
+          items={[{ label: "項目", onSelect: vi.fn() }]}
+        />
+      </div>,
+    );
+    fireEvent.pointerDown(screen.getByText("opener"));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByText("outside"));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("項目を選ぶと、閉じて、処理を呼ぶ", () => {
     const { onClose, onPaste } = setup();
     fireEvent.click(screen.getByRole("menuitem", { name: "貼り付け" }));

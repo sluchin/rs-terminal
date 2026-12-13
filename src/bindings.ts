@@ -97,6 +97,21 @@ export const commands = {
 	 *  * `entries` - ログ (古い順).
 	 */
 	logFrontendMessage: (entries: FrontendLogEntry[]) => __TAURI_INVOKE<void>("log_frontend_message", { entries }),
+	/**
+	 *  新しいウィンドウを開きます. 大きさなどは, 最初のウィンドウと同じ設定 (`tauri.conf.json`) です.
+	 * 
+	 *  ウィンドウの作成は, 同期のコマンドの中では行えない (Windows で止まることがある) ので, 非同期にしています.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `app` - アプリケーションのハンドル.
+	 *  * `counter` - ウィンドウの名前の番号.
+	 * 
+	 *  # Returns
+	 * 
+	 *  成功した場合は [`Ok`]. 設定が無いか, 作成に失敗した場合は, 理由の文字列.
+	 */
+	newWindow: () => __TAURI_INVOKE<null>("new_window"),
 };
 
 /* Types */

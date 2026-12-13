@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/app", () => ({ getName, getVersion }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ close }),
+  getCurrentWindow: () => ({ close, label: "w2", listen }),
 }));
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
   readText,
@@ -24,6 +24,8 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 import {
   getAppInfo,
   loadConfig,
+  newWindow,
+  windowLabel,
   onAboutRequested,
   logFrontendMessage,
   onPtyExit,
@@ -134,6 +136,15 @@ describe("tauriApi", () => {
     expect(handler).toHaveBeenCalledWith("hello");
   });
 
+  it("newWindow は、new_window を呼ぶ", async () => {
+    await newWindow();
+    expect(invoke).toHaveBeenCalledWith("new_window");
+  });
+
+  it("windowLabel は、このウィンドウの名前を返す", () => {
+    expect(windowLabel()).toBe("w2");
+  });
+
   it("getAppInfo は、名前とバージョンを返す", async () => {
     getName.mockResolvedValue("rsterminal");
     getVersion.mockResolvedValue("0.1.0");
@@ -143,7 +154,7 @@ describe("tauriApi", () => {
     });
   });
 
-  it("onAboutRequested は、menu-about のイベントで、引数なしで呼ぶ", async () => {
+  it("onAboutRequested は、このウィンドウの menu-about のイベントで、引数なしで呼ぶ", async () => {
     const unlisten = vi.fn();
     listen.mockResolvedValue(unlisten);
     const handler = vi.fn();

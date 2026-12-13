@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "stop_pty",
     "load_config",
     "log_frontend_message",
+    "new_window",
 ];
 
 fn main() {
