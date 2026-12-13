@@ -38,6 +38,8 @@ export interface TerminalViewProps {
   active: boolean;
   /** 疑似端末の中のプロセスが終了したときに呼ぶ. */
   onExit: () => void;
+  /** シェルなどが端末のタイトルを変えたときに, 新しいタイトルで呼ぶ. */
+  onTitle: (title: string) => void;
 }
 
 /**
@@ -58,6 +60,7 @@ export default function TerminalView({
   shell,
   active,
   onExit,
+  onTitle,
 }: TerminalViewProps): ReactElement {
   // 設定を読み込んだあとにだけ表示する (App が保証する)
   const config = useContext(ConfigContext) as Config;
@@ -88,6 +91,11 @@ export default function TerminalView({
   useEffect(() => {
     onExitRef.current = onExit;
   }, [onExit]);
+
+  const onTitleRef = useRef(onTitle);
+  useEffect(() => {
+    onTitleRef.current = onTitle;
+  }, [onTitle]);
 
   useEffect(() => {
     configRef.current = config;
@@ -138,6 +146,7 @@ export default function TerminalView({
       }
     };
 
+    const title = terminal.onTitleChange((text) => onTitleRef.current(text));
     const input = terminal.onData((data) => {
       writePty(id, data).catch((e) => log.error("write_pty failed", e));
     });
@@ -174,6 +183,7 @@ export default function TerminalView({
       handleRef.current = null;
       registry?.delete(id);
       observer.disconnect();
+      title.dispose();
       input.dispose();
       unlisteners.forEach((unlisten) => unlisten());
       stopPty(id).catch((e) => log.debug("stop_pty failed", e));

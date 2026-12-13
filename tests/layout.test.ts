@@ -292,6 +292,134 @@ describe("layoutReducer", () => {
     expect(state.nextId).toBe(initial.nextId + 2);
   });
 
+  describe("タブの名前を変える", () => {
+    it("renameTab は、名前 (前後の空白を除く) をタブに付ける", () => {
+      const state = layoutReducer(initial, {
+        type: "renameTab",
+        tabId: initial.tabs[0].id,
+        name: "  作業  ",
+      });
+      expect(state.tabs[0].name).toBe("作業");
+    });
+
+    it("空にすると、名前を外す", () => {
+      let state = layoutReducer(initial, {
+        type: "renameTab",
+        tabId: initial.tabs[0].id,
+        name: "作業",
+      });
+      state = layoutReducer(state, {
+        type: "renameTab",
+        tabId: initial.tabs[0].id,
+        name: "   ",
+      });
+      expect(state.tabs[0]).not.toHaveProperty("name");
+    });
+
+    it("同じ名前か、無いタブなら、変えない", () => {
+      const named = layoutReducer(initial, {
+        type: "renameTab",
+        tabId: initial.tabs[0].id,
+        name: "作業",
+      });
+      expect(
+        layoutReducer(named, {
+          type: "renameTab",
+          tabId: initial.tabs[0].id,
+          name: "作業",
+        }),
+      ).toBe(named);
+      expect(
+        layoutReducer(initial, { type: "renameTab", tabId: 999, name: "x" }),
+      ).toBe(initial);
+      expect(
+        layoutReducer(initial, {
+          type: "renameTab",
+          tabId: initial.tabs[0].id,
+          name: "",
+        }),
+      ).toBe(initial);
+    });
+  });
+
+  describe("右のタブと他のタブを閉じる", () => {
+    const four = () => {
+      let state = initial;
+      for (let i = 0; i < 3; i++)
+        state = layoutReducer(state, { type: "newTab" });
+      return state;
+    };
+
+    it("closeRightTabs は、基準のタブより右を全て閉じる", () => {
+      const state = four();
+      const ids = state.tabs.map((t) => t.id);
+      const next = layoutReducer(state, {
+        type: "closeRightTabs",
+        tabId: ids[1],
+      });
+      expect(next.tabs.map((t) => t.id)).toEqual([ids[0], ids[1]]);
+    });
+
+    it("選んでいるタブを閉じたら、基準のタブを選ぶ", () => {
+      const state = four();
+      const ids = state.tabs.map((t) => t.id);
+      expect(state.activeTabId).toBe(ids[3]);
+      const next = layoutReducer(state, {
+        type: "closeRightTabs",
+        tabId: ids[1],
+      });
+      expect(next.activeTabId).toBe(ids[1]);
+    });
+
+    it("選んでいるタブが残るときは、選択を変えない", () => {
+      const state = layoutReducer(four(), {
+        type: "selectTab",
+        tabId: four().tabs[0].id,
+      });
+      const ids = state.tabs.map((t) => t.id);
+      const next = layoutReducer(state, {
+        type: "closeRightTabs",
+        tabId: ids[1],
+      });
+      expect(next.activeTabId).toBe(ids[0]);
+    });
+
+    it("closeRightTabs は、いちばん右のタブか、無いタブなら、変えない", () => {
+      const state = four();
+      const last = state.tabs[3].id;
+      expect(
+        layoutReducer(state, { type: "closeRightTabs", tabId: last }),
+      ).toBe(state);
+      expect(layoutReducer(state, { type: "closeRightTabs", tabId: 999 })).toBe(
+        state,
+      );
+    });
+
+    it("closeOtherTabs は、基準のタブだけを残して、選ぶ", () => {
+      const state = four();
+      const ids = state.tabs.map((t) => t.id);
+      const next = layoutReducer(state, {
+        type: "closeOtherTabs",
+        tabId: ids[1],
+      });
+      expect(next.tabs.map((t) => t.id)).toEqual([ids[1]]);
+      expect(next.activeTabId).toBe(ids[1]);
+    });
+
+    it("closeOtherTabs は、タブが 1 つか、無いタブなら、変えない", () => {
+      const state = four();
+      expect(layoutReducer(state, { type: "closeOtherTabs", tabId: 999 })).toBe(
+        state,
+      );
+      expect(
+        layoutReducer(initial, {
+          type: "closeOtherTabs",
+          tabId: initial.tabs[0].id,
+        }),
+      ).toBe(initial);
+    });
+  });
+
   it("closeActivePane は、選んでいる画面を閉じる", () => {
     let state = layoutReducer(initial, { type: "split", direction: "row" });
     const [a] = leaves(state.tabs[0].root);

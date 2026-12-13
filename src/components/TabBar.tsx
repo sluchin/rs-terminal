@@ -5,7 +5,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
 } from "react";
-import ContextMenu from "@/components/ContextMenu";
+import ContextMenu, { type ContextMenuItem } from "@/components/ContextMenu";
 import type { ShellChoice } from "@/services/tauriApi";
 
 /** ドラッグを始めたとみなす, マウスの動き (px). これより小さい動きは, クリックとして扱う. */
@@ -51,6 +51,21 @@ export interface TabItem {
   id: number;
   /** 名前の番号 (「端末 1」の 1). 動かしても変わらない. */
   serial: number;
+  /** 手で付けた名前. あれば, いちばん先に使う. */
+  name?: string;
+  /** 端末のタイトル (シェルが送ったもの). 手で付けた名前が無いときに使う. 空なら, 「端末 N」. */
+  title?: string;
+}
+
+/**
+ * タブに出す名前を決める. 手で付けた名前, 端末のタイトル, 「端末 N」の順に使う.
+ *
+ * @param item - タブ.
+ * @returns 名前.
+ */
+export function tabLabel(item: TabItem): string {
+  const title = item.title?.trim() ?? "";
+  return item.name ?? (title === "" ? `端末 ${item.serial}` : title);
 }
 
 /** {@link TabBar} の引数. */
@@ -63,6 +78,12 @@ export interface TabBarProps {
   onSelect: (id: number) => void;
   /** タブを閉じるときに呼ぶ. */
   onClose: (id: number) => void;
+  /** 右クリックのメニューで, タブの名前を変えたときに, タブの ID と新しい名前で呼ぶ. 空なら, 手で付けた名前を外す. */
+  onRename: (id: number, name: string) => void;
+  /** 右クリックのメニューで, このタブより右のタブを全て閉じるときに, このタブの ID で呼ぶ. */
+  onCloseRight: (id: number) => void;
+  /** 右クリックのメニューで, このタブ以外のタブを全て閉じるときに, このタブの ID で呼ぶ. */
+  onCloseOthers: (id: number) => void;
   /** 新しいタブを作るときに呼ぶ. */
   onNew: () => void;
   /** 右クリックのメニューで, シェルを選んで新しいタブを作るときに, 選んだシェルの値で呼ぶ. */
@@ -87,6 +108,9 @@ export default function TabBar({
   activeId,
   onSelect,
   onClose,
+  onRename,
+  onCloseRight,
+  onCloseOthers,
   onNew,
   onNewWithShell,
   shells,
@@ -102,14 +126,63 @@ export default function TabBar({
     onMoveRef.current = onMove;
   }, [onMove]);
   const dragging = drag !== null;
-  // 右クリックのメニューを出す位置.
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  // 右クリックのメニューを出す位置と, 右クリックしたタブの ID (「+」ボタンなら null).
+  // 名前を変えている途中のタブの ID と, 入力欄の文字列.
+  const [renaming, setRenaming] = useState<{
+    id: number;
+    value: string;
+  } | null>(null);
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    tabId: number | null;
+  } | null>(null);
 
-  /** 右クリックで, シェルを選ぶメニューを出す. 選べるシェルが無ければ, OS 標準のメニューのままにする. */
-  const openMenu = (event: ReactMouseEvent): void => {
-    if (shells.length === 0) return;
+  /**
+   * 右クリックで, メニューを出す.
+   *
+   * タブでは,「タブを閉じる」「右のタブを閉じる」「他のタブを閉じる」と, シェルを選ぶ項目を出す.「+」ボタンでは, シェルを選ぶ項目だけを出す
+   * (選べるシェルが無ければ, OS 標準のメニューのままにする).
+   *
+   * @param event - 右クリックのイベント.
+   * @param tabId - 右クリックしたタブの ID. 「+」ボタンなら null.
+   */
+  const openMenu = (event: ReactMouseEvent, tabId: number | null): void => {
+    if (tabId === null && shells.length === 0) return;
     event.preventDefault();
-    setMenu({ x: event.clientX, y: event.clientY });
+    setMenu({ x: event.clientX, y: event.clientY, tabId });
+  };
+
+  /**
+   * タブのメニューに出す, タブを閉じる項目を作る. 閉じるタブが無い項目は, 選べなくする.
+   *
+   * @param tabId - 右クリックしたタブの ID. 「+」ボタンなら null.
+   * @returns 項目. 「+」ボタンなら, 空.
+   */
+  const closeItems = (tabId: number | null): ContextMenuItem[] => {
+    if (tabId === null) return [];
+    const index = tabIds.indexOf(tabId);
+    return [
+      {
+        label: "タブの名前を変える…",
+        onSelect: () =>
+          setRenaming({
+            id: tabId,
+            value: tabLabel(items[index]),
+          }),
+      },
+      { label: "タブを閉じる", onSelect: () => onClose(tabId) },
+      {
+        label: "右のタブを閉じる",
+        disabled: index === tabIds.length - 1,
+        onSelect: () => onCloseRight(tabId),
+      },
+      {
+        label: "他のタブを閉じる",
+        disabled: tabIds.length === 1,
+        onSelect: () => onCloseOthers(tabId),
+      },
+    ];
   };
 
   const update = (next: Drag | null): void => {
@@ -148,51 +221,81 @@ export default function TabBar({
 
   return (
     <div className="tab-bar" role="tablist">
-      {items.map(({ id, serial }, index) => (
-        <div
-          key={id}
-          ref={(element) => {
-            tabs.current[index] = element;
-          }}
-          className={tabClass(
-            id === activeId,
-            drag?.active === true && drag.id === id,
-            drag?.active === true && drag.id !== id && drag.over === index,
-          )}
-          onContextMenu={openMenu}
-          onMouseDown={(event) => {
-            // 左ボタンで, 閉じるボタン以外から始めたときだけ, ドラッグの候補にする.
-            if (
-              event.button !== 0 ||
-              (event.target as Element).closest(".tab-close")
-            ) {
-              return;
-            }
-            update({ id, startX: event.clientX, active: false, over: index });
-          }}
-        >
-          <button
-            role="tab"
-            aria-selected={id === activeId}
-            className="tab-title"
-            onClick={() => onSelect(id)}
+      {items.map((item, index) => {
+        const { id } = item;
+        const label = tabLabel(item);
+        return (
+          <div
+            key={id}
+            ref={(element) => {
+              tabs.current[index] = element;
+            }}
+            className={tabClass(
+              id === activeId,
+              drag?.active === true && drag.id === id,
+              drag?.active === true && drag.id !== id && drag.over === index,
+            )}
+            onContextMenu={(event) => openMenu(event, id)}
+            onMouseDown={(event) => {
+              // 左ボタンで, 閉じるボタン以外から始めたときだけ, ドラッグの候補にする.
+              if (
+                event.button !== 0 ||
+                (event.target as Element).closest(".tab-close, .tab-rename")
+              ) {
+                return;
+              }
+              update({ id, startX: event.clientX, active: false, over: index });
+            }}
           >
-            {`端末 ${serial}`}
-          </button>
-          <button
-            aria-label={`端末 ${serial} を閉じる`}
-            className="tab-close"
-            onClick={() => onClose(id)}
-          >
-            ×
-          </button>
-        </div>
-      ))}
+            {renaming?.id === id ? (
+              <input
+                className="tab-rename"
+                aria-label="タブの名前"
+                autoFocus
+                onFocus={(event) => event.target.select()}
+                value={renaming.value}
+                onChange={(event) =>
+                  setRenaming({ id, value: event.target.value })
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    onRename(id, renaming.value);
+                    setRenaming(null);
+                  } else if (event.key === "Escape") {
+                    setRenaming(null);
+                  }
+                }}
+                onBlur={() => {
+                  onRename(id, renaming.value);
+                  setRenaming(null);
+                }}
+              />
+            ) : (
+              <button
+                role="tab"
+                aria-selected={id === activeId}
+                className="tab-title"
+                title={label}
+                onClick={() => onSelect(id)}
+              >
+                {label}
+              </button>
+            )}
+            <button
+              aria-label={`${label} を閉じる`}
+              className="tab-close"
+              onClick={() => onClose(id)}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
       <button
         aria-label="新しいタブ"
         className="tab-new"
         onClick={onNew}
-        onContextMenu={openMenu}
+        onContextMenu={(event) => openMenu(event, null)}
       >
         +
       </button>
@@ -200,10 +303,13 @@ export default function TabBar({
         <ContextMenu
           x={menu.x}
           y={menu.y}
-          items={shells.map((shell) => ({
-            label: `${shell.label} で新しいタブ`,
-            onSelect: () => onNewWithShell(shell.value),
-          }))}
+          items={[
+            ...closeItems(menu.tabId),
+            ...shells.map((shell) => ({
+              label: `${shell.label} で新しいタブ`,
+              onSelect: () => onNewWithShell(shell.value),
+            })),
+          ]}
           onClose={() => setMenu(null)}
         />
       )}

@@ -43,6 +43,8 @@ export default function App(): ReactElement | null {
   const [shells, setShells] = useState<ShellChoice[]>([]);
   // 端末が登録する, 画面ごとの処理 (コピー, 貼り付け, 検索). 作り直さない.
   const [registry] = useState<PaneRegistry>(() => new Map());
+  // 画面 (端末) ごとのタイトル. シェルが OSC 0/2 で送ったもの. タブの名前に使う.
+  const [titles, setTitles] = useState<Record<number, string>>({});
 
   useEffect(() => {
     loadConfig()
@@ -153,10 +155,24 @@ export default function App(): ReactElement | null {
             </div>
           )}
           <TabBar
-            tabs={state.tabs}
+            tabs={state.tabs.map((tab) => ({
+              id: tab.id,
+              serial: tab.serial,
+              name: tab.name,
+              title: titles[tab.activePane],
+            }))}
             activeId={state.activeTabId}
             onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
             onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
+            onRename={(tabId, name) =>
+              dispatch({ type: "renameTab", tabId, name })
+            }
+            onCloseRight={(tabId) =>
+              dispatch({ type: "closeRightTabs", tabId })
+            }
+            onCloseOthers={(tabId) =>
+              dispatch({ type: "closeOtherTabs", tabId })
+            }
             onNew={() => dispatch({ type: "newTab" })}
             onNewWithShell={(shell) => dispatch({ type: "newTab", shell })}
             shells={shells}
@@ -181,6 +197,9 @@ export default function App(): ReactElement | null {
                   }
                   onFocus={(paneId) => dispatch({ type: "selectPane", paneId })}
                   onExit={(paneId) => exitPane(paneId)}
+                  onTitle={(paneId, title) =>
+                    setTitles((current) => ({ ...current, [paneId]: title }))
+                  }
                   onResize={(path, ratio) =>
                     dispatch({ type: "resize", tabId: tab.id, path, ratio })
                   }

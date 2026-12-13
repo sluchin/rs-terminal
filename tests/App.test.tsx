@@ -16,10 +16,12 @@ vi.mock("@/components/TerminalView", async () => {
     id,
     active,
     onExit,
+    onTitle,
   }: {
     id: number;
     active: boolean;
     onExit: () => void;
+    onTitle: (title: string) => void;
   }) => {
     const registry = useContext(PaneRegistryContext);
     useEffect(() => {
@@ -39,6 +41,7 @@ vi.mock("@/components/TerminalView", async () => {
         data-testid={`term-${id}`}
         data-active={active}
         onClick={onExit}
+        onDoubleClick={() => onTitle(`title-${id}`)}
       />
     );
   };
@@ -337,7 +340,66 @@ describe("App", () => {
     await renderApp();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
     fireEvent.contextMenu(screen.getByText("端末 1"));
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual([
+      "タブの名前を変える…",
+      "タブを閉じる",
+      "右のタブを閉じる",
+      "他のタブを閉じる",
+    ]);
+  });
+
+  it("端末のタイトルが変わったら、そのタブの名前にする", async () => {
+    await renderApp();
+    expect(screen.getByRole("tab")).toHaveTextContent("端末 1");
+    // 最初のタブの画面の ID は 2.
+    fireEvent.doubleClick(screen.getByTestId("term-2"));
+    expect(screen.getByRole("tab")).toHaveTextContent("title-2");
+  });
+
+  it("「タブの名前を変える…」で付けた名前は、端末のタイトルより先に出す。空にすると、タイトルに戻る", async () => {
+    await renderApp();
+    fireEvent.doubleClick(screen.getByTestId("term-2"));
+    fireEvent.contextMenu(screen.getByText("title-2"));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "タブの名前を変える…" }),
+    );
+    const input = screen.getByLabelText("タブの名前");
+    fireEvent.change(input, { target: { value: "作業" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("tab")).toHaveTextContent("作業");
+    fireEvent.contextMenu(screen.getByText("作業"));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "タブの名前を変える…" }),
+    );
+    const again = screen.getByLabelText("タブの名前");
+    fireEvent.change(again, { target: { value: "" } });
+    fireEvent.keyDown(again, { key: "Enter" });
+    expect(screen.getByRole("tab")).toHaveTextContent("title-2");
+  });
+
+  it("タブを右クリックして、「右のタブを閉じる」を選ぶと、そのタブより右を全て閉じる", async () => {
+    await renderApp();
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByLabelText("新しいタブ"));
+    }
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "右のタブを閉じる" }));
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(screen.getByText("端末 1")).toBeInTheDocument();
+  });
+
+  it("タブを右クリックして、「他のタブを閉じる」を選ぶと、そのタブだけを残す", async () => {
+    await renderApp();
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByLabelText("新しいタブ"));
+    }
+    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "他のタブを閉じる" }));
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(screen.getByText("端末 2")).toBeInTheDocument();
   });
 
   it("最後の 1 つの画面の端末が終了したら、ウィンドウを閉じて終了する", async () => {

@@ -14,6 +14,8 @@ export interface PaneTreeProps {
   onFocus: (id: number) => void;
   /** 画面の疑似端末が終了したときに呼ぶ. */
   onExit: (id: number) => void;
+  /** 画面の端末のタイトルが変わったときに, 画面の ID と新しいタイトルで呼ぶ. */
+  onTitle: (id: number, title: string) => void;
   /** 境界をドラッグして割合を変えたときに, 枝の道筋と新しい割合で呼ぶ. */
   onResize: (path: number[], ratio: number) => void;
 }
@@ -33,6 +35,7 @@ export default function PaneTree({
   activePane,
   onFocus,
   onExit,
+  onTitle,
   onResize,
 }: PaneTreeProps): ReactElement {
   const container = useRef<HTMLDivElement>(null);
@@ -49,6 +52,7 @@ export default function PaneTree({
           shell={node.shell}
           active={active}
           onExit={() => onExit(node.id)}
+          onTitle={(title) => onTitle(node.id, title)}
         />
       </div>
     );
@@ -87,6 +91,7 @@ export default function PaneTree({
         activePane={activePane}
         onFocus={onFocus}
         onExit={onExit}
+        onTitle={onTitle}
         onResize={onResize}
       />
     </div>

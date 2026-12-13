@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import TabBar, { indexAt } from "@/components/TabBar";
+import TabBar, { indexAt, tabLabel } from "@/components/TabBar";
 import type { ShellChoice } from "@/services/tauriApi";
 
 describe("TabBar", () => {
@@ -8,6 +8,9 @@ describe("TabBar", () => {
     const handlers = {
       onSelect: vi.fn(),
       onClose: vi.fn(),
+      onRename: vi.fn(),
+      onCloseRight: vi.fn(),
+      onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
       shells: [] as ShellChoice[],
@@ -44,6 +47,9 @@ describe("TabBar", () => {
         activeId={1}
         onSelect={vi.fn()}
         onClose={vi.fn()}
+        onRename={vi.fn()}
+        onCloseRight={vi.fn()}
+        onCloseOthers={vi.fn()}
         onNew={vi.fn()}
         onNewWithShell={vi.fn()}
         shells={[]}
@@ -91,6 +97,9 @@ describe("TabBar", () => {
     const handlers = {
       onSelect: vi.fn(),
       onClose: vi.fn(),
+      onRename: vi.fn(),
+      onCloseRight: vi.fn(),
+      onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
       shells: [] as ShellChoice[],
@@ -173,52 +182,244 @@ describe("TabBar", () => {
   });
 });
 
-describe("TabBar のシェルのメニュー", () => {
+describe("TabBar の右クリックのメニュー", () => {
   const SHELLS: ShellChoice[] = [
     { value: "cmd.exe", label: "cmd.exe" },
     { value: "git-bash", label: "Git Bash" },
   ];
   const setupMenu = (shells: ShellChoice[]) => {
     const onNewWithShell = vi.fn();
+    const onClose = vi.fn();
+    const onRename = vi.fn();
+    const onCloseRight = vi.fn();
+    const onCloseOthers = vi.fn();
     render(
       <TabBar
-        tabs={[{ id: 1, serial: 1 }]}
+        tabs={[
+          { id: 1, serial: 1 },
+          { id: 2, serial: 2 },
+        ]}
         activeId={1}
         onSelect={vi.fn()}
-        onClose={vi.fn()}
+        onClose={onClose}
+        onRename={onRename}
+        onCloseRight={onCloseRight}
+        onCloseOthers={onCloseOthers}
         onNew={vi.fn()}
         onNewWithShell={onNewWithShell}
         shells={shells}
         onMove={vi.fn()}
       />,
     );
-    return onNewWithShell;
+    return { onNewWithShell, onClose, onRename, onCloseRight, onCloseOthers };
   };
 
-  it("タブを右クリックすると、シェルを選ぶメニューを出し、選ぶと、そのシェルで新しいタブを作る", () => {
-    const onNewWithShell = setupMenu(SHELLS);
+  it("タブを右クリックすると、「タブを閉じる」とシェルを選ぶ項目を出し、シェルを選ぶと、そのシェルで新しいタブを作る", () => {
+    const { onNewWithShell, onClose } = setupMenu(SHELLS);
     fireEvent.contextMenu(screen.getByText("端末 1"));
     const items = screen.getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
+      "タブの名前を変える…",
+      "タブを閉じる",
+      "右のタブを閉じる",
+      "他のタブを閉じる",
       "cmd.exe で新しいタブ",
       "Git Bash で新しいタブ",
     ]);
-    fireEvent.click(items[1]);
+    fireEvent.click(items[5]);
     expect(onNewWithShell).toHaveBeenCalledWith("git-bash");
+    expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("＋ を右クリックしても、同じメニューを出す", () => {
-    setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getByLabelText("新しいタブ"));
-    expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+  it("「タブを閉じる」を選ぶと、右クリックしたタブを閉じる (選んでいないタブでも)", () => {
+    const { onClose } = setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "タブを閉じる" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledWith(2);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("選べるシェルが無いときは、メニューを出さない", () => {
+  it("選べるシェルが無くても、タブでは「タブを閉じる」だけを出す", () => {
     setupMenu([]);
     const prevented = !fireEvent.contextMenu(screen.getByText("端末 1"));
+    expect(prevented).toBe(true);
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual([
+      "タブの名前を変える…",
+      "タブを閉じる",
+      "右のタブを閉じる",
+      "他のタブを閉じる",
+    ]);
+  });
+
+  it("「右のタブを閉じる」を選ぶと、右クリックしたタブの ID で onCloseRight を呼ぶ", () => {
+    const { onCloseRight, onCloseOthers } = setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "右のタブを閉じる" }));
+    expect(onCloseRight).toHaveBeenCalledWith(1);
+    expect(onCloseOthers).not.toHaveBeenCalled();
+  });
+
+  it("「他のタブを閉じる」を選ぶと、右クリックしたタブの ID で onCloseOthers を呼ぶ", () => {
+    const { onCloseRight, onCloseOthers } = setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "他のタブを閉じる" }));
+    expect(onCloseOthers).toHaveBeenCalledWith(2);
+    expect(onCloseRight).not.toHaveBeenCalled();
+  });
+
+  it("いちばん右のタブでは、「右のタブを閉じる」を選べない", () => {
+    setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByText("端末 2"));
+    expect(
+      screen.getByRole("menuitem", { name: "右のタブを閉じる" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("menuitem", { name: "他のタブを閉じる" }),
+    ).toBeEnabled();
+  });
+
+  it("タブが 1 つだけのときは、「他のタブを閉じる」を選べない", () => {
+    render(
+      <TabBar
+        tabs={[{ id: 1, serial: 1 }]}
+        activeId={1}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onRename={vi.fn()}
+        onCloseRight={vi.fn()}
+        onCloseOthers={vi.fn()}
+        onNew={vi.fn()}
+        onNewWithShell={vi.fn()}
+        shells={[]}
+        onMove={vi.fn()}
+      />,
+    );
+    fireEvent.contextMenu(screen.getByText("端末 1"));
+    expect(
+      screen.getByRole("menuitem", { name: "他のタブを閉じる" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("menuitem", { name: "右のタブを閉じる" }),
+    ).toBeDisabled();
+  });
+
+  it("＋ を右クリックすると、シェルを選ぶ項目だけを出す", () => {
+    setupMenu(SHELLS);
+    fireEvent.contextMenu(screen.getByLabelText("新しいタブ"));
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["cmd.exe で新しいタブ", "Git Bash で新しいタブ"]);
+  });
+
+  it("選べるシェルが無いときは、＋ ではメニューを出さない", () => {
+    setupMenu([]);
+    const prevented = !fireEvent.contextMenu(
+      screen.getByLabelText("新しいタブ"),
+    );
     expect(prevented).toBe(false);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+});
+
+describe("tabLabel", () => {
+  it("手で付けた名前、端末のタイトル、「端末 N」の順に使う", () => {
+    expect(tabLabel({ id: 1, serial: 3, name: "作業", title: "vim" })).toBe(
+      "作業",
+    );
+    expect(tabLabel({ id: 1, serial: 3, title: "  vim  " })).toBe("vim");
+    expect(tabLabel({ id: 1, serial: 3, title: "   " })).toBe("端末 3");
+    expect(tabLabel({ id: 1, serial: 3 })).toBe("端末 3");
+  });
+});
+
+describe("TabBar の名前", () => {
+  const setupNames = () => {
+    const onRename = vi.fn();
+    render(
+      <TabBar
+        tabs={[
+          { id: 1, serial: 1, title: "user@host: ~/src" },
+          { id: 2, serial: 2, name: "作業" },
+        ]}
+        activeId={1}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onRename={onRename}
+        onCloseRight={vi.fn()}
+        onCloseOthers={vi.fn()}
+        onNew={vi.fn()}
+        onNewWithShell={vi.fn()}
+        shells={[]}
+        onMove={vi.fn()}
+      />,
+    );
+    return onRename;
+  };
+  const startRename = (tab: string) => {
+    fireEvent.contextMenu(screen.getByText(tab));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "タブの名前を変える…" }),
+    );
+    return screen.getByLabelText("タブの名前") as HTMLInputElement;
+  };
+
+  it("端末のタイトルと手で付けた名前を、タブに出す (全体は title 属性に)", () => {
+    setupNames();
+    const tab = screen.getByText("user@host: ~/src");
+    expect(tab).toHaveAttribute("title", "user@host: ~/src");
+    expect(screen.getByText("作業")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("user@host: ~/src を閉じる"),
+    ).toBeInTheDocument();
+  });
+
+  it("メニューの「タブの名前を変える…」で、いまの名前が入った入力欄が開き、Enter で確定する", () => {
+    const onRename = setupNames();
+    const input = startRename("user@host: ~/src");
+    expect(input.value).toBe("user@host: ~/src");
+    fireEvent.change(input, { target: { value: "ビルド" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onRename).toHaveBeenCalledWith(1, "ビルド");
+    expect(screen.queryByLabelText("タブの名前")).not.toBeInTheDocument();
+  });
+
+  it("Esc で取り消すと、名前を変えない", () => {
+    const onRename = setupNames();
+    const input = startRename("作業");
+    fireEvent.change(input, { target: { value: "別" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onRename).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("タブの名前")).not.toBeInTheDocument();
+  });
+
+  it("ほかの文字のキーでは、確定も取り消しもしない", () => {
+    const onRename = setupNames();
+    const input = startRename("作業");
+    fireEvent.keyDown(input, { key: "a" });
+    expect(onRename).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("タブの名前")).toBeInTheDocument();
+  });
+
+  it("フォーカスが外れたら、確定する", () => {
+    const onRename = setupNames();
+    const input = startRename("作業");
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    expect(onRename).toHaveBeenCalledWith(2, "");
+    expect(screen.queryByLabelText("タブの名前")).not.toBeInTheDocument();
+  });
+
+  it("入力欄を押しても、タブのドラッグを始めない", () => {
+    setupNames();
+    const input = startRename("作業");
+    fireEvent.mouseDown(input, { button: 0, clientX: 10 });
+    fireEvent.mouseMove(window, { clientX: 200 });
+    fireEvent.mouseUp(window);
+    expect(screen.getByLabelText("タブの名前")).toBeInTheDocument();
   });
 });
 

@@ -6,12 +6,19 @@ vi.mock("@/components/TerminalView", () => ({
     id,
     active,
     onExit,
+    onTitle,
   }: {
     id: number;
     active: boolean;
     onExit: () => void;
+    onTitle: (title: string) => void;
   }) => (
-    <button data-testid={`term-${id}`} data-active={active} onClick={onExit} />
+    <button
+      data-testid={`term-${id}`}
+      data-active={active}
+      onClick={onExit}
+      onDoubleClick={() => onTitle(`title-${id}`)}
+    />
   ),
 }));
 
@@ -40,6 +47,7 @@ describe("PaneTree", () => {
         activePane={3}
         onFocus={vi.fn()}
         onExit={vi.fn()}
+        onTitle={vi.fn()}
         onResize={vi.fn()}
       />,
     );
@@ -56,6 +64,7 @@ describe("PaneTree", () => {
         activePane={3}
         onFocus={vi.fn()}
         onExit={vi.fn()}
+        onTitle={vi.fn()}
         onResize={vi.fn()}
       />,
     );
@@ -73,10 +82,27 @@ describe("PaneTree", () => {
         activePane={null}
         onFocus={vi.fn()}
         onExit={vi.fn()}
+        onTitle={vi.fn()}
         onResize={vi.fn()}
       />,
     );
     expect(container.querySelector(".pane-active")).toBeNull();
+  });
+
+  it("端末のタイトルが変わると、onTitle を、画面の ID とタイトルで呼ぶ", () => {
+    const onTitle = vi.fn();
+    render(
+      <PaneTree
+        node={tree}
+        activePane={3}
+        onFocus={vi.fn()}
+        onExit={vi.fn()}
+        onTitle={onTitle}
+        onResize={vi.fn()}
+      />,
+    );
+    fireEvent.doubleClick(screen.getByTestId("term-4"));
+    expect(onTitle).toHaveBeenCalledWith(4, "title-4");
   });
 
   it("画面を押すと onFocus、終了すると onExit を、画面の ID で呼ぶ", () => {
@@ -88,6 +114,7 @@ describe("PaneTree", () => {
         activePane={2}
         onFocus={onFocus}
         onExit={onExit}
+        onTitle={vi.fn()}
         onResize={vi.fn()}
       />,
     );
@@ -104,6 +131,7 @@ describe("PaneTree", () => {
         activePane={2}
         onFocus={vi.fn()}
         onExit={vi.fn()}
+        onTitle={vi.fn()}
         onResize={vi.fn()}
       />,
     );
@@ -121,6 +149,7 @@ describe("PaneTree", () => {
         activePane={2}
         onFocus={vi.fn()}
         onExit={vi.fn()}
+        onTitle={vi.fn()}
         onResize={vi.fn()}
       />,
     );
@@ -140,6 +169,7 @@ describe("PaneTree", () => {
           activePane={2}
           onFocus={vi.fn()}
           onExit={vi.fn()}
+          onTitle={vi.fn()}
           onResize={onResize}
         />,
       );
@@ -183,6 +213,7 @@ describe("PaneTree", () => {
           activePane={2}
           onFocus={vi.fn()}
           onExit={vi.fn()}
+          onTitle={vi.fn()}
           onResize={onResize}
         />,
       );

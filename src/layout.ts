@@ -29,6 +29,8 @@ export interface Tab {
   /** タブの名前の番号 (「端末 1」の 1). 作った順に振り, タブを動かしても変わらない. */
   serial: number;
   root: PaneNode;
+  /** 手で付けた名前. 無ければ, 端末のタイトル (無ければ「端末 N」) を出す. */
+  name?: string;
   /** キー入力を受ける画面 (葉) の ID. */
   activePane: number;
 }
@@ -47,6 +49,9 @@ export interface LayoutState {
 export type LayoutAction =
   | { type: "newTab"; shell?: string }
   | { type: "closeTab"; tabId: number }
+  | { type: "renameTab"; tabId: number; name: string }
+  | { type: "closeRightTabs"; tabId: number }
+  | { type: "closeOtherTabs"; tabId: number }
   | { type: "selectTab"; tabId: number }
   | { type: "cycleTab"; delta: number }
   | { type: "moveTab"; tabId: number; toIndex: number }
@@ -203,6 +208,29 @@ function removeTabAt(state: LayoutState, index: number): LayoutState {
 }
 
 /**
+ * 基準のタブを残して, ほかのタブを取り除く.
+ *
+ * 選んでいるタブを取り除いたときは, 基準のタブを選ぶ.
+ *
+ * @param state - 状態.
+ * @param index - 基準のタブの位置.
+ * @param keep - 位置が, 残すタブのものなら true を返す関数.
+ * @returns 取り除いたあとの状態. 取り除くタブが無いときは, 同じ状態.
+ */
+function keepTabs(
+  state: LayoutState,
+  index: number,
+  keep: (position: number) => boolean,
+): LayoutState {
+  const tabs = state.tabs.filter((_, position) => keep(position));
+  if (index < 0 || tabs.length === state.tabs.length) return state;
+  const activeTabId = tabs.some((tab) => tab.id === state.activeTabId)
+    ? state.activeTabId
+    : state.tabs[index].id;
+  return { ...state, tabs, activeTabId };
+}
+
+/**
  * タブを別の位置へ動かす.
  *
  * @param state - 状態.
@@ -243,6 +271,24 @@ export function layoutReducer(
     case "closeTab": {
       const index = state.tabs.findIndex((tab) => tab.id === action.tabId);
       return index < 0 ? state : removeTabAt(state, index);
+    }
+    case "renameTab": {
+      const name = action.name.trim();
+      const index = state.tabs.findIndex((tab) => tab.id === action.tabId);
+      if (index < 0 || (state.tabs[index].name ?? "") === name) return state;
+      const renamed: Tab = { ...state.tabs[index], name };
+      if (name === "") delete renamed.name;
+      const tabs = [...state.tabs];
+      tabs[index] = renamed;
+      return { ...state, tabs };
+    }
+    case "closeRightTabs": {
+      const index = state.tabs.findIndex((tab) => tab.id === action.tabId);
+      return keepTabs(state, index, (position) => position <= index);
+    }
+    case "closeOtherTabs": {
+      const index = state.tabs.findIndex((tab) => tab.id === action.tabId);
+      return keepTabs(state, index, (position) => position === index);
     }
     case "selectTab":
       return state.tabs.some((tab) => tab.id === action.tabId)
