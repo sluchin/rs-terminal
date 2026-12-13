@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { close, invoke, listen, readText, writeText } = vi.hoisted(() => ({
-  close: vi.fn(),
-  invoke: vi.fn(),
-  listen: vi.fn(),
-  readText: vi.fn(),
-  writeText: vi.fn(),
-}));
+const { close, getName, getVersion, invoke, listen, readText, writeText } =
+  vi.hoisted(() => ({
+    close: vi.fn(),
+    getName: vi.fn(),
+    getVersion: vi.fn(),
+    invoke: vi.fn(),
+    listen: vi.fn(),
+    readText: vi.fn(),
+    writeText: vi.fn(),
+  }));
+vi.mock("@tauri-apps/api/app", () => ({ getName, getVersion }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -18,7 +22,9 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 }));
 
 import {
+  getAppInfo,
   loadConfig,
+  onAboutRequested,
   logFrontendMessage,
   onPtyExit,
   listShells,
@@ -126,6 +132,26 @@ describe("tauriApi", () => {
     expect(handler).not.toHaveBeenCalled();
     listen.mock.calls[0][1]({ payload: { id: 3, data: "hello" } });
     expect(handler).toHaveBeenCalledWith("hello");
+  });
+
+  it("getAppInfo は、名前とバージョンを返す", async () => {
+    getName.mockResolvedValue("rsterminal");
+    getVersion.mockResolvedValue("0.1.0");
+    await expect(getAppInfo()).resolves.toEqual({
+      name: "rsterminal",
+      version: "0.1.0",
+    });
+  });
+
+  it("onAboutRequested は、menu-about のイベントで、引数なしで呼ぶ", async () => {
+    const unlisten = vi.fn();
+    listen.mockResolvedValue(unlisten);
+    const handler = vi.fn();
+    await expect(onAboutRequested(handler)).resolves.toBe(unlisten);
+    expect(listen.mock.calls[0][0]).toBe("menu-about");
+    listen.mock.calls[0][1]({ payload: null });
+    expect(handler).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledWith();
   });
 
   it("onPtyExit は、自分の ID の終了だけを渡す", async () => {

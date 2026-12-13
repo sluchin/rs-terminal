@@ -9,6 +9,8 @@ pub mod commands;
 pub mod config;
 /// 標準エラー出力とログファイルへのログ出力を設定するモジュール.
 pub mod logging;
+/// ネイティブのメニューバー (ヘルプ > 「〜について」) を作るモジュール.
+pub mod menu;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
 /// 起動するシェルを決めるモジュール (MinGW 系の bash を含む).
@@ -50,6 +52,8 @@ pub fn run() {
     let specta = specta_builder();
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .menu(menu::build)
+        .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .manage(pty::PtyState::default())
         .manage(config::ConfigPath::default_location())
         .invoke_handler(specta.invoke_handler())

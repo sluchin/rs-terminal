@@ -6,6 +6,7 @@ import {
   type ReactElement,
 } from "react";
 import log from "loglevel";
+import AboutDialog from "@/components/AboutDialog";
 import PaneTree from "@/components/PaneTree";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
@@ -13,9 +14,12 @@ import { buildKeymap, isPaneCommand, shortcutAction } from "@/keymap";
 import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
 import { createLayoutState, layoutReducer, leaves, type Tab } from "@/layout";
 import {
+  getAppInfo,
   listShells,
   loadConfig,
+  onAboutRequested,
   quitApp,
+  type AppInfo,
   type ConfigResult,
   type ShellChoice,
 } from "@/services/tauriApi";
@@ -45,6 +49,21 @@ export default function App(): ReactElement | null {
   const [registry] = useState<PaneRegistry>(() => new Map());
   // 画面 (端末) ごとのタイトル. シェルが OSC 0/2 で送ったもの. タブの名前に使う.
   const [titles, setTitles] = useState<Record<number, string>>({});
+
+  // 「〜について」のダイアログに出す, アプリの名前とバージョン. null なら, ダイアログを出さない.
+  const [about, setAbout] = useState<AppInfo | null>(null);
+
+  // メニューの「〜について」が選ばれたら、名前とバージョンを読んで、ダイアログを出す.
+  useEffect(() => {
+    const unlisten = onAboutRequested(() => {
+      getAppInfo()
+        .then(setAbout)
+        .catch((e) => log.error("get app info failed", e));
+    });
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
 
   useEffect(() => {
     loadConfig()
@@ -207,6 +226,9 @@ export default function App(): ReactElement | null {
               </div>
             ))}
           </div>
+          {about !== null && (
+            <AboutDialog info={about} onClose={() => setAbout(null)} />
+          )}
         </main>
       </PaneRegistryContext.Provider>
     </ConfigContext.Provider>

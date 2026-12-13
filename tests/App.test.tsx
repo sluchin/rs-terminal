@@ -49,6 +49,8 @@ vi.mock("@/components/TerminalView", async () => {
 });
 
 vi.mock("@/services/tauriApi", () => ({
+  getAppInfo: vi.fn(),
+  onAboutRequested: vi.fn(),
   listShells: vi.fn(),
   loadConfig: vi.fn(),
   quitApp: vi.fn(),
@@ -56,8 +58,10 @@ vi.mock("@/services/tauriApi", () => ({
 
 import App from "@/App";
 import {
+  getAppInfo,
   listShells,
   loadConfig,
+  onAboutRequested,
   quitApp,
   type Config,
   type Keybindings,
@@ -112,11 +116,51 @@ const terms = () => screen.getAllByTestId(/^term-/);
 const ctrlShift = (code: string) =>
   fireEvent.keyDown(window, { code, ctrlKey: true, shiftKey: true });
 
+let aboutHandler: () => void;
+const unlistenAbout = vi.fn();
+
 describe("App", () => {
   beforeEach(() => {
     handles.register = true;
     vi.clearAllMocks();
     vi.mocked(listShells).mockResolvedValue([]);
+    vi.mocked(onAboutRequested).mockImplementation(async (handler) => {
+      aboutHandler = handler;
+      return unlistenAbout;
+    });
+  });
+
+  it("メニューの「〜について」が選ばれたら、名前とバージョンのダイアログを出し、閉じられる", async () => {
+    vi.mocked(getAppInfo).mockResolvedValue({
+      name: "rsterminal",
+      version: "0.1.0",
+    });
+    await renderApp();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await act(async () => aboutHandler());
+    expect(
+      screen.getByRole("dialog", { name: "rsterminal について" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0.1.0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("名前とバージョンを読めなくても、ダイアログは出さず、画面は使える", async () => {
+    vi.mocked(getAppInfo).mockRejectedValue(new Error("no info"));
+    await renderApp();
+    await act(async () => aboutHandler());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(terms()).toHaveLength(1);
+  });
+
+  it("消えるときに、メニューの通知の受け取りをやめる", async () => {
+    const { unmount } = render(<App />);
+    vi.mocked(loadConfig).mockReturnValue(new Promise(() => {}));
+    await act(async () => {});
+    unmount();
+    await act(async () => {});
+    expect(unlistenAbout).toHaveBeenCalled();
   });
 
   it("設定を読み込むまでは、何も表示しない", () => {
