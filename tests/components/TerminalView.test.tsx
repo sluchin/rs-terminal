@@ -88,6 +88,9 @@ const config: Config = {
   shell: null,
   shellArgs: [],
   cwd: null,
+  logAppend: true,
+  logPlain: true,
+  logTimestamp: false,
   keybindings: DEFAULT_KEYBINDINGS,
 };
 

@@ -10,6 +10,7 @@ use tauri::{Listener, Manager};
 fn test_start_write_resize_and_stop() {
     let app = tauri::test::mock_app();
     app.manage(PtyState::default());
+    app.manage(LogState::default());
     // 設定ファイルは、一時ディレクトリに置く (利用者の本物の設定に左右されないように)
     let config_dir = tempfile::tempdir().expect("tempdir");
     let config_file = config_dir.path().join("config.json");
@@ -26,6 +27,16 @@ fn test_start_write_resize_and_stop() {
         let _ = exit_tx.send(event.payload().to_string());
     });
 
+    // 出力を記録して、シェルの終了で記録が止まることも確かめる
+    let log_file = config_dir.path().join("out.log");
+    app.state::<LogState>().start(
+        7,
+        crate::session_log::SessionLog::new(
+            Box::new(crate::session_log::open_log_file(&log_file, false).expect("log file")),
+            true,
+            None,
+        ),
+    );
     start_pty(handle.clone(), app.state(), app.state(), 7, 24, 80, None).expect("start");
     resize_pty(app.state(), 7, 30, 100).expect("resize");
     write_pty(app.state(), 7, "echo rsterminal-marker\n".to_string()).expect("write");
@@ -44,7 +55,11 @@ fn test_start_write_resize_and_stop() {
         .recv_timeout(Duration::from_secs(10))
         .expect("終了のイベント");
     assert_eq!(exit, r#"{"id":7}"#);
-    stop_pty(app.state(), 7);
+    assert!(!app.state::<LogState>().is_active(7));
+    assert!(std::fs::read_to_string(&log_file)
+        .expect("read log")
+        .contains("rsterminal-marker"));
+    stop_pty(app.state(), app.state(), 7);
     assert!(write_pty(app.state(), 7, "x".to_string()).is_err());
 }
 
@@ -53,6 +68,7 @@ fn test_start_write_resize_and_stop() {
 fn test_start_pty_with_a_chosen_shell_ignores_the_configured_shell() {
     let app = tauri::test::mock_app();
     app.manage(PtyState::default());
+    app.manage(LogState::default());
     let config_dir = tempfile::tempdir().expect("tempdir");
     let config_file = config_dir.path().join("config.json");
     // 設定のシェルは、存在しない. 選んだシェルが使われれば、起動できる.
@@ -73,13 +89,14 @@ fn test_start_pty_with_a_chosen_shell_ignores_the_configured_shell() {
         Some("/bin/sh".to_string()),
     )
     .expect("start");
-    stop_pty(app.state(), 8);
+    stop_pty(app.state(), app.state(), 8);
 }
 
 #[test]
 fn test_start_pty_with_an_unknown_mingw_name_fails() {
     let app = tauri::test::mock_app();
     app.manage(PtyState::default());
+    app.manage(LogState::default());
     app.manage(ConfigPath(None));
     let handle = app.handle().clone();
     let result = start_pty(

@@ -1,10 +1,11 @@
 //! 疑似端末の起動・入力・サイズ変更・終了のコマンド.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::config::{load_from, resolve_cwd, ConfigPath};
 use crate::pty::{default_shell, PtySession, PtyState};
+use crate::session_log::LogState;
 use crate::shell::{choices, detect_mingw_shells, resolve, ShellChoice};
 
 /// 疑似端末の出力を, フロントエンドに知らせるイベントの名前. ペイロードは [`PtyOutput`].
@@ -80,16 +81,23 @@ pub fn start_pty<R: Runtime>(
         std::env::var_os("HOME").map(std::path::PathBuf::from),
     );
     let output_app = app.clone();
+    let exit_app = app.clone();
     let session = PtySession::spawn(
         &shell,
         cwd.as_deref(),
         rows,
         cols,
         move |text| {
+            if let Some(logs) = output_app.try_state::<LogState>() {
+                logs.record(id, &text);
+            }
             // 画面 (ウィンドウ) が閉じたあとの送信の失敗は、捨てて構わない
             let _ = output_app.emit(EVENT_OUTPUT, PtyOutput { id, data: text });
         },
         move || {
+            if let Some(logs) = exit_app.try_state::<LogState>() {
+                logs.stop(id);
+            }
             let _ = app.emit(EVENT_EXIT, PtyExit { id });
         },
     )?;
@@ -139,10 +147,12 @@ pub fn resize_pty(state: State<'_, PtyState>, id: u32, rows: u16, cols: u16) -> 
 /// # Arguments
 ///
 /// * `state` - 疑似端末の状態.
+/// * `logs` - 記録の状態 (記録中なら, 止める).
 /// * `id` - 疑似端末の ID.
 #[tauri::command]
 #[specta::specta]
-pub fn stop_pty(state: State<'_, PtyState>, id: u32) {
+pub fn stop_pty(state: State<'_, PtyState>, logs: State<'_, LogState>, id: u32) {
+    logs.stop(id);
     state.stop(id);
 }
 

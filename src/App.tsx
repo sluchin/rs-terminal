@@ -12,6 +12,7 @@ import AppMenu from "@/components/AppMenu";
 import PaneTree from "@/components/PaneTree";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
+import { defaultLogName } from "@/logFile";
 import { buildKeymap, isPaneCommand, shortcutAction } from "@/keymap";
 import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
 import {
@@ -22,12 +23,16 @@ import {
   type Tab,
 } from "@/layout";
 import {
+  chooseLogFile,
   getAppInfo,
+  isLogging,
   listShells,
   loadConfig,
   newWindow,
   onAboutRequested,
   quitApp,
+  startLog,
+  stopLog,
   type AppInfo,
   type ConfigResult,
   type ShellChoice,
@@ -60,6 +65,11 @@ export default function App(): ReactElement | null {
   const [registry] = useState<PaneRegistry>(() => new Map());
   // 画面 (端末) ごとのタイトル. シェルが OSC 0/2 で送ったもの. タブの名前に使う.
   const [titles, setTitles] = useState<Record<number, string>>({});
+
+  // 選んでいる画面の出力を、ファイルへ記録中か. メニューを開くたびに調べ直す.
+  const [logging, setLogging] = useState(false);
+  // ログの開始や停止に失敗した理由. 閉じるまで上に表示する.
+  const [logError, setLogError] = useState<string | null>(null);
 
   // 「〜について」のダイアログに出す, アプリの名前とバージョン. null なら, ダイアログを出さない.
   const [about, setAbout] = useState<AppInfo | null>(null);
@@ -156,6 +166,36 @@ export default function App(): ReactElement | null {
     }
   };
 
+  /** 選んでいる画面の ID. */
+  const activePaneId = (): number =>
+    (state.tabs.find((t) => t.id === state.activeTabId) as Tab).activePane;
+
+  /** 選んでいる画面が、出力を記録中かを調べ直す (メニューを開くとき). */
+  const refreshLogging = (): void => {
+    isLogging(activePaneId())
+      .then(setLogging)
+      .catch((e) => log.error("is_logging failed", e));
+  };
+
+  /**
+   * 選んでいる画面の記録を、始める (保存の画面でファイルを選ぶ) か、止める.
+   * 失敗したら、理由を上に表示する.
+   */
+  const toggleLog = (): void => {
+    const id = activePaneId();
+    const run = logging
+      ? stopLog(id).then(() => setLogging(false))
+      : chooseLogFile(defaultLogName(new Date())).then(async (path) => {
+          if (path === null) return;
+          await startLog(id, path);
+          setLogging(true);
+        });
+    run.catch((e) => {
+      log.error("toggle log failed", e);
+      setLogError(String(e));
+    });
+  };
+
   if (failure !== null) {
     return (
       <main className="app">
@@ -185,6 +225,12 @@ export default function App(): ReactElement | null {
                 ))}
               </div>
               <button onClick={() => setDismissed(messageKey)}>閉じる</button>
+            </div>
+          )}
+          {logError !== null && (
+            <div role="alert" className="config-error">
+              <div>{`ログを記録できない: ${logError}`}</div>
+              <button onClick={() => setLogError(null)}>閉じる</button>
             </div>
           )}
           <TabBar
@@ -218,6 +264,9 @@ export default function App(): ReactElement | null {
                 onNewWindow={() =>
                   newWindow().catch((e) => log.error("new window failed", e))
                 }
+                onToggleLog={toggleLog}
+                logging={logging}
+                onOpen={refreshLogging}
                 onAbout={showAbout}
               />
             }

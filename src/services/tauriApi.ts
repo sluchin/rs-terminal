@@ -10,6 +10,7 @@ import { getName, getVersion } from "@tauri-apps/api/app";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { save } from "@tauri-apps/plugin-dialog";
 
 /** 設定 (`config.json`). */
 export type Config = Config_Serialize;
@@ -146,6 +147,48 @@ export async function resizePty(
  */
 export async function stopPty(id: number): Promise<void> {
   await commands.stopPty(id);
+}
+
+/**
+ * ログのファイルを、保存の画面で選ぶ.
+ *
+ * @param defaultName - 画面に出す、ファイルの名前の初期値.
+ * @returns 選んだファイルの場所. 取りやめたら null.
+ */
+export function chooseLogFile(defaultName: string): Promise<string | null> {
+  return save({
+    defaultPath: defaultName,
+    filters: [{ name: "ログ", extensions: ["log", "txt"] }],
+  });
+}
+
+/**
+ * 疑似端末の出力を、ファイルへ記録し始める.
+ *
+ * @param id - 疑似端末の ID.
+ * @param path - 記録するファイルの場所.
+ */
+export async function startLog(id: number, path: string): Promise<void> {
+  await commands.startLog(id, path);
+}
+
+/**
+ * 疑似端末の出力の記録を止める.
+ *
+ * @param id - 疑似端末の ID.
+ */
+export async function stopLog(id: number): Promise<void> {
+  await commands.stopLog(id);
+}
+
+/**
+ * 疑似端末の出力を、記録中か調べる.
+ *
+ * @param id - 疑似端末の ID.
+ * @returns 記録中なら true.
+ */
+export function isLogging(id: number): Promise<boolean> {
+  return commands.isLogging(id);
 }
 
 /** `pty-output` のペイロード (バックエンドの `PtyOutput`). */

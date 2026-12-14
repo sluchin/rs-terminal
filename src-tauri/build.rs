@@ -13,6 +13,9 @@ const COMMANDS: &[&str] = &[
     "load_config",
     "log_frontend_message",
     "new_window",
+    "start_log",
+    "stop_log",
+    "is_logging",
 ];
 
 fn main() {

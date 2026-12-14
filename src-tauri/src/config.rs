@@ -82,6 +82,12 @@ pub struct Config {
     pub shell_args: Vec<String>,
     /// シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ.
     pub cwd: Option<String>,
+    /// ログの記録で, 既にあるファイルの末尾に足すか (false なら, 中身を消して書く).
+    pub log_append: bool,
+    /// ログの記録で, 制御文字 (色や, カーソルの移動など) を取り除いた文字だけを書くか.
+    pub log_plain: bool,
+    /// ログの記録で, 行の頭に時刻を付けるか.
+    pub log_timestamp: bool,
     /// キーの割り当て.
     pub keybindings: Keybindings,
 }
@@ -97,6 +103,9 @@ impl Default for Config {
             shell: None,
             shell_args: Vec::new(),
             cwd: None,
+            log_append: true,
+            log_plain: true,
+            log_timestamp: false,
             keybindings: Keybindings::default(),
         }
     }

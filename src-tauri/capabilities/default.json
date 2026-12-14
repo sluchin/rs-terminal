@@ -17,6 +17,10 @@
     "allow-load-config",
     "allow-log-frontend-message",
     "allow-new-window",
+    "allow-start-log",
+    "allow-stop-log",
+    "allow-is-logging",
+    "dialog:allow-save",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text"
   ]

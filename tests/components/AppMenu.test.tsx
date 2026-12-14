@@ -6,10 +6,12 @@ const setup = () => {
   const handlers = {
     onNewTab: vi.fn(),
     onNewWindow: vi.fn(),
+    onToggleLog: vi.fn(),
+    onOpen: vi.fn(),
     onAbout: vi.fn(),
   };
-  render(<AppMenu {...handlers} />);
-  return handlers;
+  const view = render(<AppMenu {...handlers} logging={false} />);
+  return { ...handlers, rerender: view.rerender };
 };
 
 describe("AppMenu", () => {
@@ -19,7 +21,12 @@ describe("AppMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["新しいタブ", "新しいウィンドウ", "rsterminal について"]);
+    ).toEqual([
+      "新しいタブ",
+      "新しいウィンドウ",
+      "ログを開始...",
+      "rsterminal について",
+    ]);
     expect(screen.getByRole("button", { name: "メニュー" })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -43,6 +50,29 @@ describe("AppMenu", () => {
       screen.getByRole("menuitem", { name: "rsterminal について" }),
     );
     expect(onAbout).toHaveBeenCalledOnce();
+  });
+
+  it("開くときに onOpen を呼び、記録中なら「ログを停止」を出す。選ぶと onToggleLog を呼ぶ", () => {
+    const { onOpen, onToggleLog, onNewTab, onNewWindow, onAbout, rerender } =
+      setup();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    expect(onToggleLog).toHaveBeenCalledOnce();
+    rerender(
+      <AppMenu
+        onNewTab={onNewTab}
+        onNewWindow={onNewWindow}
+        onToggleLog={onToggleLog}
+        onOpen={onOpen}
+        onAbout={onAbout}
+        logging
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    expect(
+      screen.getByRole("menuitem", { name: "ログを停止" }),
+    ).toBeInTheDocument();
   });
 
   it("開いているときに「≡」をもう一度押すと、閉じる (開き直さない)", () => {

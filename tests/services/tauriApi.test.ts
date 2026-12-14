@@ -1,27 +1,41 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { close, getName, getVersion, invoke, listen, readText, writeText } =
-  vi.hoisted(() => ({
-    close: vi.fn(),
-    getName: vi.fn(),
-    getVersion: vi.fn(),
-    invoke: vi.fn(),
-    listen: vi.fn(),
-    readText: vi.fn(),
-    writeText: vi.fn(),
-  }));
+const {
+  close,
+  getName,
+  getVersion,
+  invoke,
+  listen,
+  readText,
+  save,
+  writeText,
+} = vi.hoisted(() => ({
+  close: vi.fn(),
+  getName: vi.fn(),
+  getVersion: vi.fn(),
+  invoke: vi.fn(),
+  listen: vi.fn(),
+  readText: vi.fn(),
+  save: vi.fn(),
+  writeText: vi.fn(),
+}));
 vi.mock("@tauri-apps/api/app", () => ({ getName, getVersion }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ close, label: "w2", listen }),
 }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save }));
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
   readText,
   writeText,
 }));
 
 import {
+  chooseLogFile,
+  isLogging,
+  startLog,
+  stopLog,
   getAppInfo,
   loadConfig,
   newWindow,
@@ -122,6 +136,30 @@ describe("tauriApi", () => {
   it("stopPty は stop_pty を呼ぶ", async () => {
     await stopPty(3);
     expect(invoke).toHaveBeenCalledWith("stop_pty", { id: 3 });
+  });
+
+  it("chooseLogFile は、保存の画面で選んだ場所を返す。取りやめたら null", async () => {
+    save.mockResolvedValueOnce("/tmp/a.log");
+    expect(await chooseLogFile("x.log")).toBe("/tmp/a.log");
+    expect(save).toHaveBeenCalledWith({
+      defaultPath: "x.log",
+      filters: [{ name: "ログ", extensions: ["log", "txt"] }],
+    });
+    save.mockResolvedValueOnce(null);
+    expect(await chooseLogFile("x.log")).toBeNull();
+  });
+
+  it("startLog と stopLog と isLogging は、バックエンドのコマンドを呼ぶ", async () => {
+    await startLog(3, "/tmp/a.log");
+    expect(invoke).toHaveBeenCalledWith("start_log", {
+      id: 3,
+      path: "/tmp/a.log",
+    });
+    await stopLog(3);
+    expect(invoke).toHaveBeenCalledWith("stop_log", { id: 3 });
+    invoke.mockResolvedValueOnce(true);
+    expect(await isLogging(3)).toBe(true);
+    expect(invoke).toHaveBeenCalledWith("is_logging", { id: 3 });
   });
 
   it("onPtyOutput は、自分の ID の出力だけを渡す", async () => {

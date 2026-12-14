@@ -94,6 +94,7 @@ rs-terminal/
 
 - 検索は、xterm.js の検索アドオン (`@xterm/addon-search`) を使い、入力欄は `TerminalView` が持ちます。
 - コピーと貼り付けは、Tauri のクリップボードのプラグイン (`tauri-plugin-clipboard-manager`) を使います。権限は `capabilities/default.json` の `clipboard-manager:allow-read-text` と `clipboard-manager:allow-write-text` です。
+- ログの記録は、`src-tauri/src/session_log.rs` (Tauri に依存しない) が書き、`commands/session_log.rs` の `start_log`、`stop_log`、`is_logging` が操作します。ファイルは、Tauri のダイアログのプラグイン (`tauri-plugin-dialog`) の保存の画面で選びます。権限は `dialog:allow-save` です。疑似端末の出力は `commands/pty.rs` が記録に渡し、シェルの終了と `stop_pty` で記録を止めます。
 - 検索、コピー、貼り付けのキーは、選んでいる画面だけに届けます。端末は、表示するあいだ、画面の ID で処理を `PaneRegistry` に登録し、`App` が、選んでいる画面の処理を呼びます。
 
 ## 設定ファイル

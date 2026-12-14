@@ -67,9 +67,49 @@ export const commands = {
 	 *  # Arguments
 	 * 
 	 *  * `state` - 疑似端末の状態.
+	 *  * `logs` - 記録の状態 (記録中なら, 止める).
 	 *  * `id` - 疑似端末の ID.
 	 */
 	stopPty: (id: number) => __TAURI_INVOKE<void>("stop_pty", { id }),
+	/**
+	 *  疑似端末の出力を, ファイルへ記録し始めます. 同じ疑似端末を記録中なら, 新しいファイルに切り替えます.
+	 * 
+	 *  追記するか, 制御文字を取り除くか, 時刻を付けるかは, 設定 (`logAppend`, `logPlain`, `logTimestamp`) で決めます.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `state` - 記録の状態.
+	 *  * `config_path` - 設定ファイルの場所.
+	 *  * `id` - 疑似端末の ID.
+	 *  * `path` - 記録するファイルの場所. 無ければ作る.
+	 * 
+	 *  # Returns
+	 * 
+	 *  成功した場合は [`Ok`]. ファイルを開けなかった場合は, 理由の文字列.
+	 */
+	startLog: (id: number, path: string) => __TAURI_INVOKE<null>("start_log", { id, path }),
+	/**
+	 *  疑似端末の出力の記録を止めます. 記録していなければ, 何もしません.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `state` - 記録の状態.
+	 *  * `id` - 疑似端末の ID.
+	 */
+	stopLog: (id: number) => __TAURI_INVOKE<void>("stop_log", { id }),
+	/**
+	 *  疑似端末の出力を記録中かを返します.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `state` - 記録の状態.
+	 *  * `id` - 疑似端末の ID.
+	 * 
+	 *  # Returns
+	 * 
+	 *  記録中なら true.
+	 */
+	isLogging: (id: number) => __TAURI_INVOKE<boolean>("is_logging", { id }),
 	/**
 	 *  設定ファイルを読み込みます. 読めなくても, 既定の設定を返します.
 	 * 
@@ -155,6 +195,12 @@ export type Config_Deserialize = {
 	shellArgs?: string[],
 	/**  シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ. */
 	cwd?: string | null,
+	/**  ログの記録で, 既にあるファイルの末尾に足すか (false なら, 中身を消して書く). */
+	logAppend?: boolean,
+	/**  ログの記録で, 制御文字 (色や, カーソルの移動など) を取り除いた文字だけを書くか. */
+	logPlain?: boolean,
+	/**  ログの記録で, 行の頭に時刻を付けるか. */
+	logTimestamp?: boolean,
 	/**  キーの割り当て. */
 	keybindings?: Keybindings_Deserialize,
 };
@@ -177,6 +223,12 @@ export type Config_Serialize = {
 	shellArgs: string[],
 	/**  シェルを起動するディレクトリ. 先頭の `~` はホームディレクトリ. 無いときは, ホームディレクトリ. */
 	cwd: string | null,
+	/**  ログの記録で, 既にあるファイルの末尾に足すか (false なら, 中身を消して書く). */
+	logAppend: boolean,
+	/**  ログの記録で, 制御文字 (色や, カーソルの移動など) を取り除いた文字だけを書くか. */
+	logPlain: boolean,
+	/**  ログの記録で, 行の頭に時刻を付けるか. */
+	logTimestamp: boolean,
 	/**  キーの割り当て. */
 	keybindings: Keybindings_Serialize,
 };

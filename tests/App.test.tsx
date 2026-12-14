@@ -49,6 +49,10 @@ vi.mock("@/components/TerminalView", async () => {
 });
 
 vi.mock("@/services/tauriApi", () => ({
+  chooseLogFile: vi.fn(),
+  isLogging: vi.fn(),
+  startLog: vi.fn(),
+  stopLog: vi.fn(),
   getAppInfo: vi.fn(),
   onAboutRequested: vi.fn(),
   listShells: vi.fn(),
@@ -60,6 +64,10 @@ vi.mock("@/services/tauriApi", () => ({
 
 import App from "@/App";
 import {
+  chooseLogFile,
+  isLogging,
+  startLog,
+  stopLog,
   getAppInfo,
   listShells,
   loadConfig,
@@ -94,6 +102,9 @@ const config: Config = {
   shell: null,
   shellArgs: [],
   cwd: null,
+  logAppend: true,
+  logPlain: true,
+  logTimestamp: false,
   keybindings: DEFAULT_KEYBINDINGS,
 };
 
@@ -130,6 +141,9 @@ describe("App", () => {
     vi.mocked(listShells).mockResolvedValue([]);
     vi.mocked(windowLabel).mockReturnValue("main");
     vi.mocked(newWindow).mockResolvedValue(undefined);
+    vi.mocked(isLogging).mockResolvedValue(false);
+    vi.mocked(startLog).mockResolvedValue(undefined);
+    vi.mocked(stopLog).mockResolvedValue(undefined);
     vi.mocked(onAboutRequested).mockImplementation(async (handler) => {
       aboutHandler = handler;
       return unlistenAbout;
@@ -165,6 +179,68 @@ describe("App", () => {
     await act(async () => {});
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("0.3.0")).toBeInTheDocument();
+  });
+
+  it("「≡」のメニューの「ログを開始...」で、保存の画面で選んだファイルへ、選んでいる画面の記録を始める", async () => {
+    vi.mocked(chooseLogFile).mockResolvedValue("/tmp/a.log");
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    await act(async () => {});
+    expect(vi.mocked(chooseLogFile).mock.calls[0][0]).toMatch(
+      /^rsterminal-\d{8}-\d{6}\.log$/,
+    );
+    // 最初のタブの最初の画面の ID は 2
+    expect(startLog).toHaveBeenCalledWith(2, "/tmp/a.log");
+    // 記録中は、メニューが「ログを停止」になる
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを停止" }));
+    await act(async () => {});
+    expect(stopLog).toHaveBeenCalledWith(2);
+  });
+
+  it("保存の画面を取りやめたら、記録を始めない", async () => {
+    vi.mocked(chooseLogFile).mockResolvedValue(null);
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    await act(async () => {});
+    expect(startLog).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("メニューを開くとき、記録中なら「ログを停止」を出す。調べられなくても、使える", async () => {
+    vi.mocked(isLogging).mockResolvedValueOnce(true);
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    await act(async () => {});
+    expect(
+      screen.getByRole("menuitem", { name: "ログを停止" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+
+    vi.mocked(isLogging).mockRejectedValueOnce(new Error("x"));
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    await act(async () => {});
+    expect(
+      screen.getByRole("menuitem", { name: "ログを停止" }),
+    ).toBeInTheDocument();
+  });
+
+  it("記録を始められなかったら、理由を上に出し、閉じられる", async () => {
+    vi.mocked(chooseLogFile).mockResolvedValue("/x/a.log");
+    vi.mocked(startLog).mockRejectedValue("ログのファイルを開けない");
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    await act(async () => {});
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(
+      "ログを記録できない: ログのファイルを開けない",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("「≡」のメニューの「新しいタブ」で、タブを足す", async () => {

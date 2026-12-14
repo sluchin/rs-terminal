@@ -8,6 +8,12 @@ export interface AppMenuProps {
   onNewTab: () => void;
   /** 「新しいウィンドウ」を選んだときに呼ぶ. */
   onNewWindow: () => void;
+  /** 「ログを開始」か「ログを停止」を選んだときに呼ぶ. */
+  onToggleLog: () => void;
+  /** 選んでいる画面の出力を、記録中か. 項目の名前が変わる. */
+  logging: boolean;
+  /** メニューを開くときに呼ぶ (記録中かを、調べ直すため). */
+  onOpen: () => void;
   /** 「〜について」を選んだときに呼ぶ. */
   onAbout: () => void;
 }
@@ -15,7 +21,7 @@ export interface AppMenuProps {
 /**
  * タブ列の右端に置く, 「≡」のボタンと、アプリのメニュー.
  *
- * メニューには、新しいタブ、新しいウィンドウ、「〜について」を出す.
+ * メニューには、新しいタブ、新しいウィンドウ、ログの開始 (記録中は停止)、「〜について」を出す.
  * ボタンの下に、右端をそろえて開く. 項目を選ぶ、外を押す、Esc を押すと、閉じる.
  *
  * @param props - {@link AppMenuProps}.
@@ -24,6 +30,9 @@ export interface AppMenuProps {
 export default function AppMenu({
   onNewTab,
   onNewWindow,
+  onToggleLog,
+  logging,
+  onOpen,
   onAbout,
 }: AppMenuProps): ReactElement {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -35,6 +44,7 @@ export default function AppMenu({
       setAnchor(null);
       return;
     }
+    onOpen();
     const rect = (
       buttonRef.current as HTMLButtonElement
     ).getBoundingClientRect();
@@ -62,6 +72,10 @@ export default function AppMenu({
           items={[
             { label: "新しいタブ", onSelect: onNewTab },
             { label: "新しいウィンドウ", onSelect: onNewWindow },
+            {
+              label: logging ? "ログを停止" : "ログを開始...",
+              onSelect: onToggleLog,
+            },
             { label: `${APP_NAME} について`, onSelect: onAbout },
           ]}
           onClose={() => setAnchor(null)}

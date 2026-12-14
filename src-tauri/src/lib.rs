@@ -13,6 +13,8 @@ pub mod logging;
 pub mod menu;
 /// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
 pub mod pty;
+/// 端末の出力をファイルへ記録するモジュール (ログの記録).
+pub mod session_log;
 /// 起動するシェルを決めるモジュール (MinGW 系の bash を含む).
 pub mod shell;
 
@@ -33,6 +35,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::pty::write_pty,
             commands::pty::resize_pty,
             commands::pty::stop_pty,
+            commands::session_log::start_log,
+            commands::session_log::stop_log,
+            commands::session_log::is_logging,
             commands::config::load_config,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,
@@ -59,7 +64,9 @@ pub fn run() {
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()));
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(pty::PtyState::default())
+        .manage(session_log::LogState::default())
         .manage(commands::window::WindowCounter::default())
         .manage(config::ConfigPath::default_location())
         .invoke_handler(specta.invoke_handler())
