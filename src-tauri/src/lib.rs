@@ -11,12 +11,10 @@ pub mod config;
 pub mod logging;
 /// ネイティブのメニューバーを作るモジュール (macOS のみ).
 pub mod menu;
-/// 疑似端末 (PTY) を起動して, 入出力とサイズ変更を扱うモジュール.
-pub mod pty;
 /// 端末の出力をファイルへ記録するモジュール (ログの記録).
 pub mod session_log;
-/// 起動するシェルを決めるモジュール (MinGW 系の bash を含む).
-pub mod shell;
+/// 疑似端末 (PTY) と, 起動するシェルを決める処理は, rs-editor と共通の crate (`rs-pty`) にある.
+pub use rs_pty::{pty, shell};
 /// ウィンドウの大きさ・位置・最大化の状態を保存して復元するモジュール.
 pub mod window_state;
 

@@ -2877,6 +2877,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rs-pty"
+version = "0.1.0"
+source = "git+https://github.com/sluchin/rs-pty#224ec00a9d9b059e77d42b319cbe4633793db1ea"
+dependencies = [
+ "portable-pty",
+ "serde",
+ "specta",
+]
+
+[[package]]
 name = "rsterminal"
 version = "0.3.0"
 dependencies = [
@@ -2884,7 +2894,7 @@ dependencies = [
  "dirs",
  "env_logger",
  "log",
- "portable-pty",
+ "rs-pty",
  "serde",
  "serde_json",
  "specta",
