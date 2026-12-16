@@ -17,6 +17,8 @@ pub mod pty;
 pub mod session_log;
 /// 起動するシェルを決めるモジュール (MinGW 系の bash を含む).
 pub mod shell;
+/// ウィンドウの大きさ・位置・最大化の状態を保存して復元するモジュール.
+pub mod window_state;
 
 /// フロントエンドと通信する IPC コマンドの Specta ビルダーを構築します.
 ///
@@ -50,10 +52,14 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 ///
 /// # Panics
 ///
-/// Tauri アプリケーションの実行に失敗した場合.
+/// Tauri アプリケーションの初期化に失敗した場合.
 // Tauri のイベントループを起動するもので, cargo test では検証できない.
 #[cfg(not(tarpaulin_include))]
 pub fn run() {
+    // Wayland では, ウィンドウの位置を扱えない. 位置を記憶できるよう, XWayland (X11) で動かす.
+    // GTK の初期化の前 (スレッドを作る前) に設定する.
+    #[cfg(target_os = "linux")]
+    window_state::prefer_x11();
     logging::init_logging();
     let specta = specta_builder();
     let builder = tauri::Builder::default();
@@ -69,9 +75,30 @@ pub fn run() {
         .manage(session_log::LogState::default())
         .manage(commands::window::WindowCounter::default())
         .manage(config::ConfigPath::default_location())
+        .setup(|app| {
+            if let Some(window) = window_state::main_window(app) {
+                window_state::restore(&window);
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                if let Some(window) = window_state::main_window(window) {
+                    window_state::save(&window);
+                }
+            }
+        })
         .invoke_handler(specta.invoke_handler())
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // macOS の Cmd+Q のように, ウィンドウを閉じる操作を経ずに終了する場合も保存する.
+            if let tauri::RunEvent::ExitRequested { .. } = event {
+                if let Some(window) = window_state::main_window(app) {
+                    window_state::save(&window);
+                }
+            }
+        });
 }
 
 #[cfg(test)]
