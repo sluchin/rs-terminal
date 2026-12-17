@@ -291,7 +291,7 @@ describe("layoutReducer", () => {
     expect(idBaseFor("main")).toBe(0);
     expect(idBaseFor("w2")).toBe(WINDOW_ID_SPAN);
     expect(idBaseFor("w3")).toBe(2 * WINDOW_ID_SPAN);
-    // 名前が違えば、基準は 0 (想定していない名前でも、動く)
+    // 名前が違えば, 基準は 0 (想定していない名前でも, 動く)
     expect(idBaseFor("other")).toBe(0);
     expect(idBaseFor("w")).toBe(0);
   });

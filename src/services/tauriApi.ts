@@ -150,9 +150,9 @@ export async function stopPty(id: number): Promise<void> {
 }
 
 /**
- * ログのファイルを、保存の画面で選ぶ.
+ * ログのファイルを, 保存の画面で選ぶ.
  *
- * @param defaultName - 画面に出す、ファイルの名前の初期値.
+ * @param defaultName - 画面に出す, ファイルの名前の初期値.
  * @returns 選んだファイルの場所. 取りやめたら null.
  */
 export function chooseLogFile(defaultName: string): Promise<string | null> {
@@ -163,7 +163,7 @@ export function chooseLogFile(defaultName: string): Promise<string | null> {
 }
 
 /**
- * 疑似端末の出力を、ファイルへ記録し始める.
+ * 疑似端末の出力を, ファイルへ記録し始める.
  *
  * @param id - 疑似端末の ID.
  * @param path - 記録するファイルの場所.
@@ -182,7 +182,7 @@ export async function stopLog(id: number): Promise<void> {
 }
 
 /**
- * 疑似端末の出力を、記録中か調べる.
+ * 疑似端末の出力を, 記録中か調べる.
  *
  * @param id - 疑似端末の ID.
  * @returns 記録中なら true.

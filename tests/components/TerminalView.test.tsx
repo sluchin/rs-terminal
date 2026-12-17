@@ -94,7 +94,7 @@ const config: Config = {
   keybindings: DEFAULT_KEYBINDINGS,
 };
 
-/** 設定を渡して、表示する. */
+/** 設定を渡して, 表示する. */
 const wrap = (ui: ReactElement) => (
   <ConfigContext.Provider value={config}>{ui}</ConfigContext.Provider>
 );
@@ -103,7 +103,7 @@ const wrap = (ui: ReactElement) => (
 let resizeCallback: () => void;
 const disconnect = vi.fn();
 
-/** 大文字と小文字の区別も正規表現も、使わない検索の設定. */
+/** 大文字と小文字の区別も正規表現も, 使わない検索の設定. */
 const NO_FLAGS = { caseSensitive: false, regex: false };
 
 describe("TerminalView", () => {
@@ -647,7 +647,7 @@ describe("TerminalView", () => {
       const caseButton = screen.getByLabelText("大文字と小文字を区別する");
       const regexButton = screen.getByLabelText("正規表現");
       expect(caseButton.getAttribute("aria-pressed")).toBe("false");
-      // 入力が空のあいだは、切り替えても検索しない
+      // 入力が空のあいだは, 切り替えても検索しない
       fireEvent.click(caseButton);
       expect(mocks.search.findNext).not.toHaveBeenCalled();
       expect(caseButton.getAttribute("aria-pressed")).toBe("true");

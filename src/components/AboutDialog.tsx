@@ -17,9 +17,9 @@ export interface AboutDialogProps {
 }
 
 /**
- * アプリの名前、バージョン、ライセンス、リポジトリを出すダイアログ.
+ * アプリの名前, バージョン, ライセンス, リポジトリを出すダイアログ.
  *
- * 「閉じる」ボタン、Esc、ダイアログの外を押すと、閉じる.
+ * 「閉じる」ボタン, Esc, ダイアログの外を押すと, 閉じる.
  *
  * @param props - {@link AboutDialogProps}.
  * @returns ダイアログを表す要素.

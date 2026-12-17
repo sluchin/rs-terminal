@@ -91,7 +91,7 @@ pub fn start_pty<R: Runtime>(
             if let Some(logs) = output_app.try_state::<LogState>() {
                 logs.record(id, &text);
             }
-            // 画面 (ウィンドウ) が閉じたあとの送信の失敗は、捨てて構わない
+            // 画面 (ウィンドウ) が閉じたあとの送信の失敗は, 捨てて構わない
             let _ = output_app.emit(EVENT_OUTPUT, PtyOutput { id, data: text });
         },
         move || {

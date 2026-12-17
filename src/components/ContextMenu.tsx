@@ -27,7 +27,7 @@ interface ContextMenuProps {
 /**
  * 右クリックで開くメニュー.
  *
- * 項目を選ぶ、メニューの外を押す、Esc を押す、ウィンドウがフォーカスを失うと、閉じる.
+ * 項目を選ぶ, メニューの外を押す, Esc を押す, ウィンドウがフォーカスを失うと, 閉じる.
  */
 export default function ContextMenu({
   x,

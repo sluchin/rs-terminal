@@ -57,7 +57,7 @@ export default function App(): ReactElement | null {
   );
   const [loaded, setLoaded] = useState<ConfigResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  // 閉じたメッセージ. 別のメッセージになったら、また表示する.
+  // 閉じたメッセージ. 別のメッセージになったら, また表示する.
   const [dismissed, setDismissed] = useState<string | null>(null);
   // 新しいタブで選べるシェル (右クリックのメニュー). 取れなくても, 既定のシェルで使える.
   const [shells, setShells] = useState<ShellChoice[]>([]);
@@ -66,7 +66,7 @@ export default function App(): ReactElement | null {
   // 画面 (端末) ごとのタイトル. シェルが OSC 0/2 で送ったもの. タブの名前に使う.
   const [titles, setTitles] = useState<Record<number, string>>({});
 
-  // 選んでいる画面の出力を、ファイルへ記録中か. メニューを開くたびに調べ直す.
+  // 選んでいる画面の出力を, ファイルへ記録中か. メニューを開くたびに調べ直す.
   const [logging, setLogging] = useState(false);
   // ログの開始や停止に失敗した理由. 閉じるまで上に表示する.
   const [logError, setLogError] = useState<string | null>(null);
@@ -74,14 +74,14 @@ export default function App(): ReactElement | null {
   // 「〜について」のダイアログに出す, アプリの名前とバージョン. null なら, ダイアログを出さない.
   const [about, setAbout] = useState<AppInfo | null>(null);
 
-  // 名前とバージョンを読んで、「〜について」のダイアログを出す.
+  // 名前とバージョンを読んで, 「〜について」のダイアログを出す.
   const showAbout = useCallback((): void => {
     getAppInfo()
       .then(setAbout)
       .catch((e) => log.error("get app info failed", e));
   }, []);
 
-  // macOS のメニューバーの「〜について」が選ばれたら、ダイアログを出す.
+  // macOS のメニューバーの「〜について」が選ばれたら, ダイアログを出す.
   useEffect(() => {
     const unlisten = onAboutRequested(showAbout);
     return () => {
@@ -98,18 +98,18 @@ export default function App(): ReactElement | null {
       });
   }, []);
 
-  // 設定ファイルを直したあと、ウィンドウに戻ったときに、読み直して反映する.
+  // 設定ファイルを直したあと, ウィンドウに戻ったときに, 読み直して反映する.
   useEffect(() => {
     const reload = (): void => {
       loadConfig()
         .then((next) =>
           setLoaded((prev) => {
             if (prev === null) return next;
-            // 読めなかったときは、使っていた設定のまま、理由だけ知らせる
+            // 読めなかったときは, 使っていた設定のまま, 理由だけ知らせる
             if (next.error !== null) {
               return { config: prev.config, error: next.error };
             }
-            // 変わっていなければ、作り直さない
+            // 変わっていなければ, 作り直さない
             return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
           }),
         )
@@ -170,7 +170,7 @@ export default function App(): ReactElement | null {
   const activePaneId = (): number =>
     (state.tabs.find((t) => t.id === state.activeTabId) as Tab).activePane;
 
-  /** 選んでいる画面が、出力を記録中かを調べ直す (メニューを開くとき). */
+  /** 選んでいる画面が, 出力を記録中かを調べ直す (メニューを開くとき). */
   const refreshLogging = (): void => {
     isLogging(activePaneId())
       .then(setLogging)
@@ -178,8 +178,8 @@ export default function App(): ReactElement | null {
   };
 
   /**
-   * 選んでいる画面の記録を、始める (保存の画面でファイルを選ぶ) か、止める.
-   * 失敗したら、理由を上に表示する.
+   * 選んでいる画面の記録を, 始める (保存の画面でファイルを選ぶ) か, 止める.
+   * 失敗したら, 理由を上に表示する.
    */
   const toggleLog = (): void => {
     const id = activePaneId();

@@ -62,7 +62,7 @@ export default function PaneTree({
   const startDrag = (event: MouseEvent): void => {
     event.preventDefault();
     const onMove = (move: globalThis.MouseEvent): void => {
-      // ドラッグの途中で、この枝が消えた (画面が閉じた) ときは、何もしない
+      // ドラッグの途中で, この枝が消えた (画面が閉じた) ときは, 何もしない
       const rect = container.current?.getBoundingClientRect();
       if (!rect) return;
       onResize(

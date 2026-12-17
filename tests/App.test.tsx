@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const handles = vi.hoisted(() => ({
-  /** false なら、端末は処理を登録しない. */
+  /** false なら, 端末は処理を登録しない. */
   register: true,
   find: vi.fn(),
   copy: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock("@/components/TerminalView", async () => {
   }) => {
     const registry = useContext(PaneRegistryContext);
     useEffect(() => {
-      // 選んでいる画面だけが、処理を持つ (どの画面に届いたかを、見分けるため)
+      // 選んでいる画面だけが, 処理を持つ (どの画面に届いたかを, 見分けるため)
       if (!active || !handles.register) return;
       registry?.set(id, {
         find: () => handles.find(id),
@@ -108,7 +108,7 @@ const config: Config = {
   keybindings: DEFAULT_KEYBINDINGS,
 };
 
-/** 設定を読み込ませて、画面を表示する. */
+/** 設定を読み込ませて, 画面を表示する. */
 async function renderApp(
   error: string | null = null,
   keybindings: Partial<Keybindings> = {},
@@ -193,7 +193,7 @@ describe("App", () => {
     );
     // 最初のタブの最初の画面の ID は 2
     expect(startLog).toHaveBeenCalledWith(2, "/tmp/a.log");
-    // 記録中は、メニューが「ログを停止」になる
+    // 記録中は, メニューが「ログを停止」になる
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "ログを停止" }));
     await act(async () => {});
@@ -401,7 +401,7 @@ describe("App", () => {
     await renderApp(null, { newTab: "Alt+N" });
     fireEvent.keyDown(window, { code: "KeyN", altKey: true });
     expect(screen.getAllByRole("tab")).toHaveLength(2);
-    // 置き換えた古い割り当ては、効かない
+    // 置き換えた古い割り当ては, 効かない
     ctrlShift("KeyT");
     expect(screen.getAllByRole("tab")).toHaveLength(2);
   });

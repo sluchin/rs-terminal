@@ -166,7 +166,7 @@ jobs:
             cp -r src-tauri/target/doc_build/doc/* combined_docs/be/
           fi
 
-          # （任意）トップページ用に、両方へのリンクがある簡単な index.html を作ると親切です
+          # (任意) トップページ用に, 両方へのリンクがある簡単な index.html を作ると親切です
           cat << 'EOF' > combined_docs/index.html
           <!DOCTYPE html>
           <html>

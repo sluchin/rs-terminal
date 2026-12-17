@@ -45,7 +45,7 @@ export interface TerminalViewProps {
 /**
  * 端末 (xterm.js) を表示して, バックエンドの疑似端末とつなぐコンポーネント.
  *
- * 文字のフォントと大きさ、配色は、設定 ({@link ConfigContext}) に従う.
+ * 文字のフォントと大きさ, 配色は, 設定 ({@link ConfigContext}) に従う.
  * 検索の入力欄を持つ (キー操作の `find` で開く. Enter で次, Shift+Enter で前, Esc で閉じる).
  * 選んだ文字列のコピーと貼り付けは, キー操作 (`copy`, `paste`) で行う.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
@@ -85,7 +85,7 @@ export default function TerminalView({
   const onExitRef = useRef(onExit);
   // 端末を作るときの設定. 作ったあとの変更は, 下の別の effect で反映する (シェルは作り直さない).
   const configRef = useRef(config);
-  // 大きさに合わせて、端末と疑似端末の行数と桁数を直す.
+  // 大きさに合わせて, 端末と疑似端末の行数と桁数を直す.
   const refitRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -191,7 +191,7 @@ export default function TerminalView({
     };
   }, [id, shell, registry]);
 
-  // 表示の設定を直したら、動いているシェルはそのままで、見た目だけ変える.
+  // 表示の設定を直したら, 動いているシェルはそのままで, 見た目だけ変える.
   useEffect(() => {
     const terminal = terminalRef.current as Terminal;
     terminal.options.fontFamily = config.fontFamily;

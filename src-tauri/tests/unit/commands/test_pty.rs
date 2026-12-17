@@ -11,7 +11,7 @@ fn test_start_write_resize_and_stop() {
     let app = tauri::test::mock_app();
     app.manage(PtyState::default());
     app.manage(LogState::default());
-    // 設定ファイルは、一時ディレクトリに置く (利用者の本物の設定に左右されないように)
+    // 設定ファイルは, 一時ディレクトリに置く (利用者の本物の設定に左右されないように)
     let config_dir = tempfile::tempdir().expect("tempdir");
     let config_file = config_dir.path().join("config.json");
     std::fs::write(&config_file, r#"{ "shell": "/bin/sh", "cwd": "/tmp" }"#).expect("write config");
@@ -27,7 +27,7 @@ fn test_start_write_resize_and_stop() {
         let _ = exit_tx.send(event.payload().to_string());
     });
 
-    // 出力を記録して、シェルの終了で記録が止まることも確かめる
+    // 出力を記録して, シェルの終了で記録が止まることも確かめる
     let log_file = config_dir.path().join("out.log");
     app.state::<LogState>().start(
         7,
@@ -40,7 +40,7 @@ fn test_start_write_resize_and_stop() {
     start_pty(handle.clone(), app.state(), app.state(), 7, 24, 80, None).expect("start");
     resize_pty(app.state(), 7, 30, 100).expect("resize");
     write_pty(app.state(), 7, "echo rsterminal-marker\n".to_string()).expect("write");
-    // シェルがエコーするので、出力のイベントが ID つきで届く
+    // シェルがエコーするので, 出力のイベントが ID つきで届く
     let mut all = String::new();
     while !all.contains("rsterminal-marker") {
         all.push_str(
@@ -71,7 +71,7 @@ fn test_start_pty_with_a_chosen_shell_ignores_the_configured_shell() {
     app.manage(LogState::default());
     let config_dir = tempfile::tempdir().expect("tempdir");
     let config_file = config_dir.path().join("config.json");
-    // 設定のシェルは、存在しない. 選んだシェルが使われれば、起動できる.
+    // 設定のシェルは, 存在しない. 選んだシェルが使われれば, 起動できる.
     std::fs::write(
         &config_file,
         r#"{ "shell": "/nonexistent/rsterminal-shell", "shellArgs": ["--bad"] }"#,
