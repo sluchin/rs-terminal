@@ -8,6 +8,7 @@ import {
 } from "react";
 import ContextMenu, { type ContextMenuItem } from "@/components/ContextMenu";
 import type { ShellChoice } from "@/services/tauriApi";
+import { t } from "@/i18n";
 
 /** ドラッグを始めたとみなす, マウスの動き (px). これより小さい動きは, クリックとして扱う. */
 const DRAG_THRESHOLD_PX = 5;
@@ -66,7 +67,10 @@ export interface TabItem {
  */
 export function tabLabel(item: TabItem): string {
   const title = item.title?.trim() ?? "";
-  return item.name ?? (title === "" ? `端末 ${item.serial}` : title);
+  return (
+    item.name ??
+    (title === "" ? t("Terminal {n}", { n: String(item.serial) }) : title)
+  );
 }
 
 /** {@link TabBar} の引数. */
@@ -168,21 +172,21 @@ export default function TabBar({
     const index = tabIds.indexOf(tabId);
     return [
       {
-        label: "タブの名前を変える…",
+        label: t("Rename tab..."),
         onSelect: () =>
           setRenaming({
             id: tabId,
             value: tabLabel(items[index]),
           }),
       },
-      { label: "タブを閉じる", onSelect: () => onClose(tabId) },
+      { label: t("Close tab"), onSelect: () => onClose(tabId) },
       {
-        label: "右のタブを閉じる",
+        label: t("Close tabs to the right"),
         disabled: index === tabIds.length - 1,
         onSelect: () => onCloseRight(tabId),
       },
       {
-        label: "他のタブを閉じる",
+        label: t("Close other tabs"),
         disabled: tabIds.length === 1,
         onSelect: () => onCloseOthers(tabId),
       },
@@ -254,7 +258,7 @@ export default function TabBar({
             {renaming?.id === id ? (
               <input
                 className="tab-rename"
-                aria-label="タブの名前"
+                aria-label={t("Tab name")}
                 autoFocus
                 onFocus={(event) => event.target.select()}
                 value={renaming.value}
@@ -286,7 +290,7 @@ export default function TabBar({
               </button>
             )}
             <button
-              aria-label={`${label} を閉じる`}
+              aria-label={t("Close {name}", { name: label })}
               className="tab-close"
               onClick={() => onClose(id)}
             >
@@ -296,7 +300,7 @@ export default function TabBar({
         );
       })}
       <button
-        aria-label="新しいタブ"
+        aria-label={t("New tab")}
         className="tab-new"
         onClick={onNew}
         onContextMenu={(event) => openMenu(event, null)}
@@ -311,7 +315,7 @@ export default function TabBar({
           items={[
             ...closeItems(menu.tabId),
             ...shells.map((shell) => ({
-              label: `${shell.label} で新しいタブ`,
+              label: t("New tab with {shell}", { shell: shell.label }),
               onSelect: () => onNewWithShell(shell.value),
             })),
           ]}

@@ -27,6 +27,7 @@ import {
   writePty,
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
+import { t } from "@/i18n";
 
 /** {@link TerminalView} の引数. */
 export interface TerminalViewProps {
@@ -163,7 +164,9 @@ export default function TerminalView({
       })
       .catch((e) => {
         log.error("start_pty failed", e);
-        terminal.write(`\r\n[起動に失敗しました: ${String(e)}]\r\n`);
+        terminal.write(
+          `\r\n[${t("Could not start: {error}", { error: String(e) })}]\r\n`,
+        );
       });
 
     const refit = (): void => {
@@ -284,7 +287,7 @@ export default function TerminalView({
         <div className="search-bar" role="search">
           <input
             ref={searchInputRef}
-            aria-label="検索"
+            aria-label={t("Search")}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -299,34 +302,34 @@ export default function TerminalView({
             onKeyDown={onSearchKeyDown}
           />
           <button
-            aria-label="大文字と小文字を区別する"
+            aria-label={t("Match case")}
             aria-pressed={caseSensitive}
             onClick={() => toggle("caseSensitive")}
           >
             Aa
           </button>
           <button
-            aria-label="正規表現"
+            aria-label={t("Regular expression")}
             aria-pressed={regex}
             onClick={() => toggle("regex")}
           >
             .*
           </button>
           <button
-            aria-label="前を検索"
+            aria-label={t("Find previous")}
             disabled={query === ""}
             onClick={() => find("previous")}
           >
             ↑
           </button>
           <button
-            aria-label="次を検索"
+            aria-label={t("Find next")}
             disabled={query === ""}
             onClick={() => find("next")}
           >
             ↓
           </button>
-          <button aria-label="検索を閉じる" onClick={closeSearch}>
+          <button aria-label={t("Close search")} onClick={closeSearch}>
             ×
           </button>
         </div>
@@ -338,18 +341,18 @@ export default function TerminalView({
           onClose={closeMenu}
           items={[
             {
-              label: "コピー",
+              label: t("Copy"),
               disabled: !menu.canCopy,
               onSelect: () =>
                 void handleRef.current?.copy().catch(report("copy")),
             },
             {
-              label: "貼り付け",
+              label: t("Paste"),
               onSelect: () =>
                 void handleRef.current?.paste().catch(report("paste")),
             },
             {
-              label: "検索",
+              label: t("Search"),
               onSelect: () => handleRef.current?.find(),
             },
           ]}

@@ -15,6 +15,7 @@
     "allow-resize-pty",
     "allow-stop-pty",
     "allow-load-config",
+    "allow-ui-language",
     "allow-log-frontend-message",
     "allow-new-window",
     "allow-start-log",

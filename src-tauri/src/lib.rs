@@ -7,6 +7,8 @@
 pub mod commands;
 /// 設定ファイルを読み込むモジュール.
 pub mod config;
+/// 画面の言語を、環境変数から決めるモジュール.
+pub mod locale;
 /// 標準エラー出力とログファイルへのログ出力を設定するモジュール.
 pub mod logging;
 /// ネイティブのメニューバーを作るモジュール (macOS のみ).
@@ -39,6 +41,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::session_log::stop_log,
             commands::session_log::is_logging,
             commands::config::load_config,
+            locale::ui_language,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,
         ])

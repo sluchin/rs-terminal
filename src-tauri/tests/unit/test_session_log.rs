@@ -96,7 +96,7 @@ fn test_open_log_file_appends_or_truncates() {
 fn test_open_log_file_reports_a_missing_directory() {
     let dir = tempfile::tempdir().expect("tempdir");
     let error = open_log_file(&dir.path().join("none").join("a.log"), true).expect_err("error");
-    assert!(error.contains("ログのファイルを開けない"));
+    assert!(error.contains("Could not open the log file"));
 }
 
 #[test]

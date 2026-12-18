@@ -38,6 +38,7 @@ import {
   type ShellChoice,
   windowLabel,
 } from "@/services/tauriApi";
+import { t, translateMessage } from "@/i18n";
 
 /**
  * アプリケーションのルートコンポーネント.
@@ -200,7 +201,9 @@ export default function App(): ReactElement | null {
     return (
       <main className="app">
         <div role="alert" className="config-error">
-          {`設定を読み込めない: ${failure}`}
+          {t("Could not load the config: {error}", {
+            error: translateMessage(failure),
+          })}
         </div>
       </main>
     );
@@ -221,16 +224,22 @@ export default function App(): ReactElement | null {
             <div role="alert" className="config-error">
               <div>
                 {messages.map((message) => (
-                  <div key={message}>{message}</div>
+                  <div key={message}>{translateMessage(message)}</div>
                 ))}
               </div>
-              <button onClick={() => setDismissed(messageKey)}>閉じる</button>
+              <button onClick={() => setDismissed(messageKey)}>
+                {t("Close")}
+              </button>
             </div>
           )}
           {logError !== null && (
             <div role="alert" className="config-error">
-              <div>{`ログを記録できない: ${logError}`}</div>
-              <button onClick={() => setLogError(null)}>閉じる</button>
+              <div>
+                {t("Could not record the log: {error}", {
+                  error: translateMessage(logError),
+                })}
+              </div>
+              <button onClick={() => setLogError(null)}>{t("Close")}</button>
             </div>
           )}
           <TabBar

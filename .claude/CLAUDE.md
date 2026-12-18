@@ -21,6 +21,8 @@ rsterminal は、Tauri v2 (バックエンド: Rust、フロントエンド: Rea
 
 ## コードの規約
 
+- 画面の文字列は、`src/i18n.ts` の `t()` で多言語化する。キーは英語の文字列で、日本語の翻訳は同じファイルの表 (`JA`) に置く。`{名前}` は値で置き換わる。モジュールの定数に入れる文字列は、英語のまま持ち、使う場所で `t()` を通す (言語が決まるのは、起動後のため)。言語は、バックエンドの `ui_language` が環境変数 (`LC_ALL`、`LC_MESSAGES`、`LANG` の順) から決める。バックエンドが返す失敗の文は英語にして、フロントエンドで `translateMessage` を通す。ログ (`log.*`、`log::*`) は、翻訳しない。
+
 - フロントエンドとバックエンドは、Tauri の IPC (`invoke` とコマンド、イベント) だけで結ぶ。コマンドを足したら、`#[tauri::command]` の後に `#[specta::specta]` を付け、`lib.rs` の `specta_builder` の `collect_commands!` に登録して、`npm run bindings:generate` で `src/bindings.ts` を作り直す。さらに `build.rs` の `COMMANDS`、`capabilities/default.json`、`src/services/tauriApi.ts`、両方のテストを、まとめて直す (`bindings.ts` が合っていないと `cargo test` が失敗する)。
 - ロジックは、Tauri のランタイムに依存しない関数として書き、`cargo test` で検証する。テストできない起動の部分だけを `#[cfg(not(tarpaulin_include))]` でカバレッジから除外して、理由をコメントに書く。
 - Rust の公開する関数と構造体には、`///` のドキュメントコメントを付ける (引数は `# Arguments`、戻り値は `# Returns`、パニックしうるときは `# Panics`)。TypeScript の公開するものには、TSDoc を付ける。コメントは日本語で、文末は「.」。

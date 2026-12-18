@@ -1,5 +1,6 @@
 import { useEffect, type ReactElement } from "react";
 import type { AppInfo } from "@/services/tauriApi";
+import { t } from "@/i18n";
 
 /** アプリの名前 (メニューの「〜について」の項目に出す). */
 export const APP_NAME = "rsterminal";
@@ -41,21 +42,21 @@ export default function AboutDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`${info.name} について`}
+        aria-label={t("About {name}", { name: info.name })}
         className="about"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2>{info.name}</h2>
         <dl>
-          <dt>バージョン</dt>
+          <dt>{t("Version")}</dt>
           <dd>{info.version}</dd>
-          <dt>ライセンス</dt>
+          <dt>{t("License")}</dt>
           <dd>{LICENSE}</dd>
-          <dt>リポジトリ</dt>
+          <dt>{t("Repository")}</dt>
           <dd>{REPOSITORY}</dd>
         </dl>
         <button autoFocus onClick={onClose}>
-          閉じる
+          {t("Close")}
         </button>
       </div>
     </div>

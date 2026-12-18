@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactElement } from "react";
 import { APP_NAME } from "@/components/AboutDialog";
 import ContextMenu from "@/components/ContextMenu";
+import { t } from "@/i18n";
 
 /** {@link AppMenu} の引数. */
 export interface AppMenuProps {
@@ -55,7 +56,7 @@ export default function AppMenu({
     <>
       <button
         ref={buttonRef}
-        aria-label="メニュー"
+        aria-label={t("Menu")}
         aria-haspopup="menu"
         aria-expanded={anchor !== null}
         className="app-menu-button"
@@ -70,13 +71,13 @@ export default function AppMenu({
           align="right"
           ignoreRef={buttonRef}
           items={[
-            { label: "新しいタブ", onSelect: onNewTab },
-            { label: "新しいウィンドウ", onSelect: onNewWindow },
+            { label: t("New tab"), onSelect: onNewTab },
+            { label: t("New window"), onSelect: onNewWindow },
             {
-              label: logging ? "ログを停止" : "ログを開始...",
+              label: logging ? t("Stop logging") : t("Start logging..."),
               onSelect: onToggleLog,
             },
-            { label: `${APP_NAME} について`, onSelect: onAbout },
+            { label: t("About {name}", { name: APP_NAME }), onSelect: onAbout },
           ]}
           onClose={() => setAnchor(null)}
         />

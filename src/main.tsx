@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import log from "loglevel";
 import App from "@/App";
+import { initLanguage } from "@/i18n";
 import { installLogForwarding } from "@/services/logForwarder";
 import "@/App.css";
 
@@ -10,8 +11,11 @@ log.setLevel(import.meta.env.DEV ? "debug" : "info");
 // ログを, 開発者ツールのコンソールに加えて, バックエンドのログファイルにも残す
 installLogForwarding();
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// 画面の言語を、バックエンドから受け取ってから、描く
+void initLanguage().then(() => {
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+});

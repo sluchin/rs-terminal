@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "resize_pty",
     "stop_pty",
     "load_config",
+    "ui_language",
     "log_frontend_message",
     "new_window",
     "start_log",

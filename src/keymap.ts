@@ -1,5 +1,6 @@
 import type { LayoutAction } from "@/layout";
 import type { Keybindings } from "@/services/tauriApi";
+import { t } from "@/i18n";
 
 /** 選んでいる画面 (端末) に届ける操作. レイアウトの状態は変えない. */
 export type PaneCommand = { type: "find" | "copy" | "paste" };
@@ -109,7 +110,7 @@ export function parseChord(text: string): Chord | string {
   const parts = text.split("+").map((part) => part.trim());
   const key = parts[parts.length - 1];
   const code = codeOf(key);
-  if (code === null) return `キーの名前が分からない: ${key}`;
+  if (code === null) return t("Unknown key name: {key}", { key });
   const chord: Chord = {
     code,
     mod: false,
@@ -140,11 +141,11 @@ export function parseChord(text: string): Chord | string {
         chord.shift = true;
         break;
       default:
-        return `修飾キーの名前が分からない: ${name}`;
+        return t("Unknown modifier key name: {name}", { name });
     }
   }
   if (!chord.mod && !chord.ctrl && !chord.meta && !chord.alt) {
-    return "Mod、Ctrl、Cmd、Alt のどれかが要る";
+    return t("One of Mod, Ctrl, Cmd and Alt is required");
   }
   return chord;
 }
@@ -167,13 +168,25 @@ export function buildKeymap(bindings: Keybindings): Keymap {
     if (text === "") continue;
     const chord = parseChord(text);
     if (typeof chord === "string") {
-      errors.push(`キーの割り当て ${name} (${text}): ${chord}`);
+      errors.push(
+        t("Key binding {name} ({text}): {reason}", {
+          name,
+          text,
+          reason: chord,
+        }),
+      );
       continue;
     }
     const signature = JSON.stringify(chord);
     const other = used.get(signature);
     if (other !== undefined) {
-      errors.push(`キーの割り当て ${name} (${text}): ${other} と同じキー`);
+      errors.push(
+        t("Key binding {name} ({text}): {reason}", {
+          name,
+          text,
+          reason: t("the same key as {other}", { other }),
+        }),
+      );
       continue;
     }
     used.set(signature, name);

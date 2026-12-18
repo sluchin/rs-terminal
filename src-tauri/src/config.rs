@@ -171,7 +171,7 @@ pub fn load_from(path: Option<&Path>) -> ConfigResult {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return fallback(None),
         Err(e) => {
             return fallback(Some(format!(
-                "設定ファイルを読めない ({}): {e}",
+                "Could not read the config file ({}): {e}",
                 path.display()
             )))
         }
@@ -182,7 +182,7 @@ pub fn load_from(path: Option<&Path>) -> ConfigResult {
             error: None,
         },
         Err(e) => fallback(Some(format!(
-            "設定ファイルの書式が正しくない ({}): {e}",
+            "The config file is malformed ({}): {e}",
             path.display()
         ))),
     }

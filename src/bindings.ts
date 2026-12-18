@@ -123,6 +123,14 @@ export const commands = {
 	 */
 	loadConfig: () => __TAURI_INVOKE<ConfigResult_Serialize>("load_config"),
 	/**
+	 *  画面の言語を返すコマンド. フロントエンドは、これで、表示する言語を決めます.
+	 * 
+	 *  # Returns
+	 * 
+	 *  言語の符号 (`ja`, `en` など).
+	 */
+	uiLanguage: () => __TAURI_INVOKE<string>("ui_language"),
+	/**
 	 *  フロントエンドのログメッセージを, バックエンドのログ (標準エラー出力とログファイル) へ記録します.
 	 * 
 	 *  フロントエンドの `loglevel` の出力を, ブラウザの開発者ツールでしか見られないコンソールだけでなく,

@@ -112,7 +112,7 @@ fn test_load_from_a_broken_file_gives_the_default_and_the_reason() {
     let (_dir, path) = write_config("{ not json");
     let result = load_from(Some(&path));
     assert_eq!(result.config, Config::default());
-    assert!(result.error.expect("error").contains("書式が正しくない"));
+    assert!(result.error.expect("error").contains("is malformed"));
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn test_load_from_an_unreadable_path_gives_the_default_and_the_reason() {
     let dir = tempfile::tempdir().expect("tempdir");
     let result = load_from(Some(dir.path()));
     assert_eq!(result.config, Config::default());
-    assert!(result.error.expect("error").contains("読めない"));
+    assert!(result.error.expect("error").contains("Could not read"));
 }
 
 #[test]

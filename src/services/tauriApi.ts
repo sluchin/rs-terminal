@@ -11,6 +11,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
+import { t } from "@/i18n";
 
 /** 設定 (`config.json`). */
 export type Config = Config_Serialize;
@@ -158,7 +159,7 @@ export async function stopPty(id: number): Promise<void> {
 export function chooseLogFile(defaultName: string): Promise<string | null> {
   return save({
     defaultPath: defaultName,
-    filters: [{ name: "ログ", extensions: ["log", "txt"] }],
+    filters: [{ name: t("Log"), extensions: ["log", "txt"] }],
   });
 }
 

@@ -199,7 +199,7 @@ pub fn open_log_file(path: &Path, append: bool) -> Result<File, String> {
     }
     options
         .open(path)
-        .map_err(|e| format!("ログのファイルを開けない ({}): {e}", path.display()))
+        .map_err(|e| format!("Could not open the log file ({}): {e}", path.display()))
 }
 
 /// アプリが管理する, 疑似端末ごとの記録. 記録していない疑似端末は, 持たない.

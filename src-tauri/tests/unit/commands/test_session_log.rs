@@ -68,6 +68,6 @@ fn test_start_log_reports_a_file_that_cannot_be_opened() {
         path.to_string_lossy().to_string(),
     )
     .expect_err("error");
-    assert!(error.contains("ログのファイルを開けない"));
+    assert!(error.contains("Could not open the log file"));
     assert!(!is_logging(app.state(), 1));
 }
