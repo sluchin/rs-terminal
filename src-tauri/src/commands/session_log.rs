@@ -40,7 +40,7 @@ pub fn start_log(
         .log_timestamp
         .then(|| Box::new(local_timestamp) as Clock);
     state.start(id, SessionLog::new(Box::new(file), config.log_plain, clock));
-    log::info!("ログの記録を開始: id={id} path={path}");
+    log::info!("Started recording the log: id={id} path={path}");
     Ok(())
 }
 
@@ -54,7 +54,7 @@ pub fn start_log(
 #[specta::specta]
 pub fn stop_log(state: State<'_, LogState>, id: u32) {
     if state.stop(id) {
-        log::info!("ログの記録を停止: id={id}");
+        log::info!("Stopped recording the log: id={id}");
     }
 }
 

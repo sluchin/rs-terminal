@@ -102,7 +102,7 @@ pub fn start_pty<R: Runtime>(
         },
     )?;
     let program = &shell.program;
-    log::info!("疑似端末を起動: id={id} program={program} cwd={cwd:?}");
+    log::info!("Started a pseudo terminal: id={id} program={program} cwd={cwd:?}");
     state.replace(id, session);
     Ok(())
 }

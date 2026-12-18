@@ -260,7 +260,7 @@ impl LogState {
         };
         if let Some(e) = failed {
             logs.remove(&id);
-            log::warn!("ログの書き込みに失敗したので、記録を止める: id={id}: {e}");
+            log::warn!("Failed to write the log, stopping the recording: id={id}: {e}");
         }
     }
 

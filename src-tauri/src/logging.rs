@@ -308,7 +308,7 @@ pub fn init_logging() {
     builder.init();
     // 問題を調べるときに, どの版の, どの環境の, どのログかが分かるようにする.
     log::info!(
-        "起動: rsterminal {} {}/{} ログ={:?} レベル={}",
+        "Started: rsterminal {} {}/{} log={:?} level={}",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -317,7 +317,7 @@ pub fn init_logging() {
     );
     if let Some((path, e)) = open_error {
         log::warn!(
-            "ログファイルを開けない (標準エラーだけに出す): {:?} ({})",
+            "Could not open the log file (logging to stderr only): {:?} ({})",
             path,
             e
         );
