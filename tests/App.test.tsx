@@ -512,7 +512,7 @@ describe("App", () => {
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
-      "タイトルを設定…",
+      "タイトルを設定",
       "タブを閉じる",
       "右のタブを閉じる",
       "他のタブを閉じる",
@@ -527,17 +527,17 @@ describe("App", () => {
     expect(screen.getByRole("tab")).toHaveTextContent("title-2");
   });
 
-  it("「タイトルを設定…」で付けた名前は、端末のタイトルより先に出す。空にすると、タイトルに戻る", async () => {
+  it("「タイトルを設定」で付けた名前は、端末のタイトルより先に出す。空にすると、タイトルに戻る", async () => {
     await renderApp();
     fireEvent.doubleClick(screen.getByTestId("term-2"));
     fireEvent.contextMenu(screen.getByText("title-2"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定" }));
     const input = screen.getByLabelText("タイトル");
     fireEvent.change(input, { target: { value: "作業" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(screen.getByRole("tab")).toHaveTextContent("作業");
     fireEvent.contextMenu(screen.getByText("作業"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定" }));
     const again = screen.getByLabelText("タイトル");
     fireEvent.change(again, { target: { value: "" } });
     fireEvent.keyDown(again, { key: "Enter" });

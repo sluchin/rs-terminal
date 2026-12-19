@@ -180,7 +180,7 @@ describe("TabBar の右クリックのメニュー", () => {
     fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     const items = screen.getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "タイトルを設定…",
+      "タイトルを設定",
       "タブを閉じる",
       "右のタブを閉じる",
       "他のタブを閉じる",
@@ -211,7 +211,7 @@ describe("TabBar の右クリックのメニュー", () => {
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
-      "タイトルを設定…",
+      "タイトルを設定",
       "タブを閉じる",
       "右のタブを閉じる",
       "他のタブを閉じる",
@@ -344,7 +344,7 @@ describe("TabBar の名前", () => {
   };
   const startRename = (tab: string) => {
     fireEvent.contextMenu(screen.getByText(tab));
-    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定" }));
     return screen.getByLabelText("タイトル") as HTMLInputElement;
   };
 
@@ -358,7 +358,7 @@ describe("TabBar の名前", () => {
     ).toBeInTheDocument();
   });
 
-  it("メニューの「タイトルを設定…」で、いまの名前が入った入力欄が開き、Enter で確定する", () => {
+  it("メニューの「タイトルを設定」で、いまの名前が入った入力欄が開き、Enter で確定する", () => {
     const onRename = setupNames();
     const input = startRename("user@host: ~/src");
     expect(input.value).toBe("user@host: ~/src");

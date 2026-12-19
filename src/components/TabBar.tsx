@@ -167,7 +167,7 @@ export default function TabBar({
     const index = tabIds.indexOf(tabId);
     return [
       {
-        label: t("Set title..."),
+        label: t("Set title"),
         onSelect: () =>
           setRenaming({
             id: tabId,
