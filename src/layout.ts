@@ -26,10 +26,8 @@ export const DEFAULT_RATIO = 0.5;
 /** タブ. 分割した画面の木と, キー入力を受ける画面を持つ. */
 export interface Tab {
   id: number;
-  /** タブの名前の番号 (「端末 1」の 1). 作った順に振り, タブを動かしても変わらない. */
-  serial: number;
   root: PaneNode;
-  /** 手で付けた名前. 無ければ, 端末のタイトル (無ければ「端末 N」) を出す. */
+  /** 手で付けた名前. 無ければ, 端末のタイトル (無ければ「ターミナル」) を出す. */
   name?: string;
   /** キー入力を受ける画面 (葉) の ID. */
   activePane: number;
@@ -41,8 +39,6 @@ export interface LayoutState {
   activeTabId: number;
   /** 次に使う ID. タブと画面 (疑似端末) で, 共通の番号を使う. */
   nextId: number;
-  /** 次のタブに振る名前の番号. */
-  nextSerial: number;
 }
 
 /** 状態を変える操作. */
@@ -150,14 +146,13 @@ export function removeLeaf(node: PaneNode, id: number): PaneNode | null {
  * 新しいタブを 1 つ作る. 中には, 画面が 1 つある.
  *
  * @param id - タブの ID. 画面の ID は, `id + 1`.
- * @param serial - タブの名前の番号.
  * @param shell - 画面で使うシェル. 省略したら, 設定のシェル.
  * @returns 新しいタブ.
  */
-function createTab(id: number, serial: number, shell?: string): Tab {
+function createTab(id: number, shell?: string): Tab {
   const leaf: PaneNode = { kind: "leaf", id: id + 1 };
   if (shell !== undefined) leaf.shell = shell;
-  return { id, serial, root: leaf, activePane: id + 1 };
+  return { id, root: leaf, activePane: id + 1 };
 }
 
 /** ウィンドウごとの, ID の幅. ウィンドウが違っても, 疑似端末の ID が重ならないようにする. */
@@ -185,10 +180,9 @@ export function idBaseFor(label: string): number {
  */
 export function createLayoutState(base = 0): LayoutState {
   return {
-    tabs: [createTab(base + 1, 1)],
+    tabs: [createTab(base + 1)],
     activeTabId: base + 1,
     nextId: base + 3,
-    nextSerial: 2,
   };
 }
 
@@ -214,13 +208,11 @@ function removeTabAt(state: LayoutState, index: number): LayoutState {
   const removed = state.tabs[index];
   const tabs = state.tabs.filter((_, i) => i !== index);
   if (tabs.length === 0) {
-    // 最後のタブを閉じたら, 名前の番号も 1 からやり直す.
-    const fresh = createTab(state.nextId, 1);
+    const fresh = createTab(state.nextId);
     return {
       tabs: [fresh],
       activeTabId: fresh.id,
       nextId: state.nextId + 2,
-      nextSerial: 2,
     };
   }
   const activeTabId =
@@ -283,12 +275,11 @@ export function layoutReducer(
 ): LayoutState {
   switch (action.type) {
     case "newTab": {
-      const tab = createTab(state.nextId, state.nextSerial, action.shell);
+      const tab = createTab(state.nextId, action.shell);
       return {
         tabs: [...state.tabs, tab],
         activeTabId: tab.id,
         nextId: state.nextId + 2,
-        nextSerial: state.nextSerial + 1,
       };
     }
     case "closeTab": {

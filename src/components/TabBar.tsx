@@ -51,26 +51,21 @@ interface Drag {
 export interface TabItem {
   /** タブの ID. */
   id: number;
-  /** 名前の番号 (「端末 1」の 1). 動かしても変わらない. */
-  serial: number;
   /** 手で付けた名前. あれば, いちばん先に使う. */
   name?: string;
-  /** 端末のタイトル (シェルが送ったもの). 手で付けた名前が無いときに使う. 空なら, 「端末 N」. */
+  /** 端末のタイトル (シェルが送ったもの). 手で付けた名前が無いときに使う. 空なら, 「ターミナル」. */
   title?: string;
 }
 
 /**
- * タブに出す名前を決める. 手で付けた名前, 端末のタイトル, 「端末 N」の順に使う.
+ * タブに出す名前を決める. 手で付けた名前, 端末のタイトル, 「ターミナル」の順に使う.
  *
  * @param item - タブ.
  * @returns 名前.
  */
 export function tabLabel(item: TabItem): string {
   const title = item.title?.trim() ?? "";
-  return (
-    item.name ??
-    (title === "" ? t("Terminal {n}", { n: String(item.serial) }) : title)
-  );
+  return item.name ?? (title === "" ? t("Terminal") : title);
 }
 
 /** {@link TabBar} の引数. */
@@ -172,7 +167,7 @@ export default function TabBar({
     const index = tabIds.indexOf(tabId);
     return [
       {
-        label: t("Rename tab..."),
+        label: t("Set title..."),
         onSelect: () =>
           setRenaming({
             id: tabId,
@@ -258,7 +253,7 @@ export default function TabBar({
             {renaming?.id === id ? (
               <input
                 className="tab-rename"
-                aria-label={t("Tab name")}
+                aria-label={t("Title")}
                 autoFocus
                 onFocus={(event) => event.target.select()}
                 value={renaming.value}

@@ -16,62 +16,30 @@ describe("TabBar", () => {
       shells: [] as ShellChoice[],
       onMove: vi.fn(),
     };
-    render(
-      <TabBar
-        tabs={[
-          { id: 1, serial: 1 },
-          { id: 3, serial: 2 },
-        ]}
-        activeId={3}
-        {...handlers}
-      />,
-    );
+    render(<TabBar tabs={[{ id: 1 }, { id: 3 }]} activeId={3} {...handlers} />);
     return handlers;
   };
 
   it("タブを並べて、選んでいるタブを示す", () => {
     setup();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["端末 1", "端末 2"]);
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      "ターミナル",
+      "ターミナル",
+    ]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "false");
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
   });
 
-  it("タブの名前は、並びではなく、タブごとの番号にする", () => {
-    render(
-      <TabBar
-        tabs={[
-          { id: 3, serial: 2 },
-          { id: 1, serial: 1 },
-        ]}
-        activeId={1}
-        onSelect={vi.fn()}
-        onClose={vi.fn()}
-        onRename={vi.fn()}
-        onCloseRight={vi.fn()}
-        onCloseOthers={vi.fn()}
-        onNew={vi.fn()}
-        onNewWithShell={vi.fn()}
-        shells={[]}
-        onMove={vi.fn()}
-      />,
-    );
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "端末 2",
-      "端末 1",
-    ]);
-    expect(screen.getByLabelText("端末 2 を閉じる")).toBeInTheDocument();
-  });
-
   it("タブを押すと、選ぶ", () => {
     const { onSelect } = setup();
-    fireEvent.click(screen.getByText("端末 1"));
+    fireEvent.click(screen.getAllByText("ターミナル")[0]);
     expect(onSelect).toHaveBeenCalledWith(1);
   });
 
   it("× を押すと、閉じる", () => {
     const { onClose } = setup();
-    fireEvent.click(screen.getByLabelText("端末 2 を閉じる"));
+    fireEvent.click(screen.getAllByLabelText("ターミナル を閉じる")[1]);
     expect(onClose).toHaveBeenCalledWith(3);
   });
 
@@ -107,11 +75,7 @@ describe("TabBar", () => {
     };
     render(
       <TabBar
-        tabs={[
-          { id: 1, serial: 1 },
-          { id: 3, serial: 2 },
-          { id: 5, serial: 3 },
-        ]}
+        tabs={[{ id: 1 }, { id: 3 }, { id: 5 }]}
         activeId={1}
         {...handlers}
       />,
@@ -163,7 +127,7 @@ describe("TabBar", () => {
     fireEvent.mouseDown(tabs[0], { clientX: 50, button: 2 });
     fireEvent.mouseMove(window, { clientX: 250 });
     fireEvent.mouseUp(window);
-    fireEvent.mouseDown(screen.getByLabelText("端末 1 を閉じる"), {
+    fireEvent.mouseDown(screen.getAllByLabelText("ターミナル を閉じる")[0], {
       clientX: 50,
       button: 0,
     });
@@ -195,10 +159,7 @@ describe("TabBar の右クリックのメニュー", () => {
     const onCloseOthers = vi.fn();
     render(
       <TabBar
-        tabs={[
-          { id: 1, serial: 1 },
-          { id: 2, serial: 2 },
-        ]}
+        tabs={[{ id: 1 }, { id: 2 }]}
         activeId={1}
         onSelect={vi.fn()}
         onClose={onClose}
@@ -216,10 +177,10 @@ describe("TabBar の右クリックのメニュー", () => {
 
   it("タブを右クリックすると、「タブを閉じる」とシェルを選ぶ項目を出し、シェルを選ぶと、そのシェルで新しいタブを作る", () => {
     const { onNewWithShell, onClose } = setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     const items = screen.getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "タブの名前を変える…",
+      "タイトルを設定…",
       "タブを閉じる",
       "右のタブを閉じる",
       "他のタブを閉じる",
@@ -234,7 +195,7 @@ describe("TabBar の右クリックのメニュー", () => {
 
   it("「タブを閉じる」を選ぶと、右クリックしたタブを閉じる (選んでいないタブでも)", () => {
     const { onClose } = setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
     fireEvent.click(screen.getByRole("menuitem", { name: "タブを閉じる" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledWith(2);
@@ -243,12 +204,14 @@ describe("TabBar の右クリックのメニュー", () => {
 
   it("選べるシェルが無くても、タブでは「タブを閉じる」だけを出す", () => {
     setupMenu([]);
-    const prevented = !fireEvent.contextMenu(screen.getByText("端末 1"));
+    const prevented = !fireEvent.contextMenu(
+      screen.getAllByText("ターミナル")[0],
+    );
     expect(prevented).toBe(true);
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
-      "タブの名前を変える…",
+      "タイトルを設定…",
       "タブを閉じる",
       "右のタブを閉じる",
       "他のタブを閉じる",
@@ -257,7 +220,7 @@ describe("TabBar の右クリックのメニュー", () => {
 
   it("「右のタブを閉じる」を選ぶと、右クリックしたタブの ID で onCloseRight を呼ぶ", () => {
     const { onCloseRight, onCloseOthers } = setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     fireEvent.click(screen.getByRole("menuitem", { name: "右のタブを閉じる" }));
     expect(onCloseRight).toHaveBeenCalledWith(1);
     expect(onCloseOthers).not.toHaveBeenCalled();
@@ -265,7 +228,7 @@ describe("TabBar の右クリックのメニュー", () => {
 
   it("「他のタブを閉じる」を選ぶと、右クリックしたタブの ID で onCloseOthers を呼ぶ", () => {
     const { onCloseRight, onCloseOthers } = setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
     fireEvent.click(screen.getByRole("menuitem", { name: "他のタブを閉じる" }));
     expect(onCloseOthers).toHaveBeenCalledWith(2);
     expect(onCloseRight).not.toHaveBeenCalled();
@@ -273,7 +236,7 @@ describe("TabBar の右クリックのメニュー", () => {
 
   it("いちばん右のタブでは、「右のタブを閉じる」を選べない", () => {
     setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
     expect(
       screen.getByRole("menuitem", { name: "右のタブを閉じる" }),
     ).toBeDisabled();
@@ -285,7 +248,7 @@ describe("TabBar の右クリックのメニュー", () => {
   it("タブが 1 つだけのときは、「他のタブを閉じる」を選べない", () => {
     render(
       <TabBar
-        tabs={[{ id: 1, serial: 1 }]}
+        tabs={[{ id: 1 }]}
         activeId={1}
         onSelect={vi.fn()}
         onClose={vi.fn()}
@@ -298,7 +261,7 @@ describe("TabBar の右クリックのメニュー", () => {
         onMove={vi.fn()}
       />,
     );
-    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     expect(
       screen.getByRole("menuitem", { name: "他のタブを閉じる" }),
     ).toBeDisabled();
@@ -328,7 +291,7 @@ describe("TabBar の右クリックのメニュー", () => {
 describe("TabBar の右端", () => {
   it("trailing を、タブ列の右端に出す。無ければ、出さない", () => {
     const props = {
-      tabs: [{ id: 1, serial: 1 }],
+      tabs: [{ id: 1 }],
       activeId: 1,
       onSelect: vi.fn(),
       onClose: vi.fn(),
@@ -348,13 +311,11 @@ describe("TabBar の右端", () => {
 });
 
 describe("tabLabel", () => {
-  it("手で付けた名前、端末のタイトル、「端末 N」の順に使う", () => {
-    expect(tabLabel({ id: 1, serial: 3, name: "作業", title: "vim" })).toBe(
-      "作業",
-    );
-    expect(tabLabel({ id: 1, serial: 3, title: "  vim  " })).toBe("vim");
-    expect(tabLabel({ id: 1, serial: 3, title: "   " })).toBe("端末 3");
-    expect(tabLabel({ id: 1, serial: 3 })).toBe("端末 3");
+  it("手で付けた名前、端末のタイトル、「ターミナル」の順に使う", () => {
+    expect(tabLabel({ id: 1, name: "作業", title: "vim" })).toBe("作業");
+    expect(tabLabel({ id: 1, title: "  vim  " })).toBe("vim");
+    expect(tabLabel({ id: 1, title: "   " })).toBe("ターミナル");
+    expect(tabLabel({ id: 1 })).toBe("ターミナル");
   });
 });
 
@@ -364,8 +325,8 @@ describe("TabBar の名前", () => {
     render(
       <TabBar
         tabs={[
-          { id: 1, serial: 1, title: "user@host: ~/src" },
-          { id: 2, serial: 2, name: "作業" },
+          { id: 1, title: "user@host: ~/src" },
+          { id: 2, name: "作業" },
         ]}
         activeId={1}
         onSelect={vi.fn()}
@@ -383,10 +344,8 @@ describe("TabBar の名前", () => {
   };
   const startRename = (tab: string) => {
     fireEvent.contextMenu(screen.getByText(tab));
-    fireEvent.click(
-      screen.getByRole("menuitem", { name: "タブの名前を変える…" }),
-    );
-    return screen.getByLabelText("タブの名前") as HTMLInputElement;
+    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定…" }));
+    return screen.getByLabelText("タイトル") as HTMLInputElement;
   };
 
   it("端末のタイトルと手で付けた名前を、タブに出す (全体は title 属性に)", () => {
@@ -399,14 +358,14 @@ describe("TabBar の名前", () => {
     ).toBeInTheDocument();
   });
 
-  it("メニューの「タブの名前を変える…」で、いまの名前が入った入力欄が開き、Enter で確定する", () => {
+  it("メニューの「タイトルを設定…」で、いまの名前が入った入力欄が開き、Enter で確定する", () => {
     const onRename = setupNames();
     const input = startRename("user@host: ~/src");
     expect(input.value).toBe("user@host: ~/src");
     fireEvent.change(input, { target: { value: "ビルド" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onRename).toHaveBeenCalledWith(1, "ビルド");
-    expect(screen.queryByLabelText("タブの名前")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("タイトル")).not.toBeInTheDocument();
   });
 
   it("Esc で取り消すと、名前を変えない", () => {
@@ -415,7 +374,7 @@ describe("TabBar の名前", () => {
     fireEvent.change(input, { target: { value: "別" } });
     fireEvent.keyDown(input, { key: "Escape" });
     expect(onRename).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText("タブの名前")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("タイトル")).not.toBeInTheDocument();
   });
 
   it("ほかの文字のキーでは、確定も取り消しもしない", () => {
@@ -423,7 +382,7 @@ describe("TabBar の名前", () => {
     const input = startRename("作業");
     fireEvent.keyDown(input, { key: "a" });
     expect(onRename).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("タブの名前")).toBeInTheDocument();
+    expect(screen.getByLabelText("タイトル")).toBeInTheDocument();
   });
 
   it("フォーカスが外れたら、確定する", () => {
@@ -432,7 +391,7 @@ describe("TabBar の名前", () => {
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.blur(input);
     expect(onRename).toHaveBeenCalledWith(2, "");
-    expect(screen.queryByLabelText("タブの名前")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("タイトル")).not.toBeInTheDocument();
   });
 
   it("入力欄を押しても、タブのドラッグを始めない", () => {
@@ -441,7 +400,7 @@ describe("TabBar の名前", () => {
     fireEvent.mouseDown(input, { button: 0, clientX: 10 });
     fireEvent.mouseMove(window, { clientX: 200 });
     fireEvent.mouseUp(window);
-    expect(screen.getByLabelText("タブの名前")).toBeInTheDocument();
+    expect(screen.getByLabelText("タイトル")).toBeInTheDocument();
   });
 });
 

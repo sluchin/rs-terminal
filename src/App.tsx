@@ -245,7 +245,6 @@ export default function App(): ReactElement | null {
           <TabBar
             tabs={state.tabs.map((tab) => ({
               id: tab.id,
-              serial: tab.serial,
               name: tab.name,
               title: titles[tab.activePane],
             }))}

@@ -469,7 +469,7 @@ describe("App", () => {
   it("タブを選ぶと、そのタブが見える", async () => {
     await renderApp();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
-    fireEvent.click(screen.getByText("端末 1"));
+    fireEvent.click(screen.getAllByText("ターミナル")[0]);
     const panels = document.querySelectorAll(".tab-panel");
     expect(panels[0]).toHaveClass("tab-panel-active");
   });
@@ -477,7 +477,7 @@ describe("App", () => {
   it("× で、タブを閉じる", async () => {
     await renderApp();
     fireEvent.click(screen.getByLabelText("新しいタブ"));
-    fireEvent.click(screen.getByLabelText("端末 1 を閉じる"));
+    fireEvent.click(screen.getAllByLabelText("ターミナル を閉じる")[0]);
     expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
 
@@ -495,7 +495,7 @@ describe("App", () => {
       { value: "git-bash", label: "Git Bash" },
     ]);
     await renderApp();
-    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     fireEvent.click(screen.getByText("Git Bash で新しいタブ"));
     expect(screen.getAllByRole("tab")).toHaveLength(2);
     expect(screen.getAllByRole("tab")[1]).toHaveAttribute(
@@ -508,11 +508,11 @@ describe("App", () => {
     vi.mocked(listShells).mockRejectedValue(new Error("no list"));
     await renderApp();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
-    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
-      "タブの名前を変える…",
+      "タイトルを設定…",
       "タブを閉じる",
       "右のタブを閉じる",
       "他のタブを閉じる",
@@ -521,28 +521,24 @@ describe("App", () => {
 
   it("端末のタイトルが変わったら、そのタブの名前にする", async () => {
     await renderApp();
-    expect(screen.getByRole("tab")).toHaveTextContent("端末 1");
+    expect(screen.getByRole("tab")).toHaveTextContent("ターミナル");
     // 最初のタブの画面の ID は 2.
     fireEvent.doubleClick(screen.getByTestId("term-2"));
     expect(screen.getByRole("tab")).toHaveTextContent("title-2");
   });
 
-  it("「タブの名前を変える…」で付けた名前は、端末のタイトルより先に出す。空にすると、タイトルに戻る", async () => {
+  it("「タイトルを設定…」で付けた名前は、端末のタイトルより先に出す。空にすると、タイトルに戻る", async () => {
     await renderApp();
     fireEvent.doubleClick(screen.getByTestId("term-2"));
     fireEvent.contextMenu(screen.getByText("title-2"));
-    fireEvent.click(
-      screen.getByRole("menuitem", { name: "タブの名前を変える…" }),
-    );
-    const input = screen.getByLabelText("タブの名前");
+    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定…" }));
+    const input = screen.getByLabelText("タイトル");
     fireEvent.change(input, { target: { value: "作業" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(screen.getByRole("tab")).toHaveTextContent("作業");
     fireEvent.contextMenu(screen.getByText("作業"));
-    fireEvent.click(
-      screen.getByRole("menuitem", { name: "タブの名前を変える…" }),
-    );
-    const again = screen.getByLabelText("タブの名前");
+    fireEvent.click(screen.getByRole("menuitem", { name: "タイトルを設定…" }));
+    const again = screen.getByLabelText("タイトル");
     fireEvent.change(again, { target: { value: "" } });
     fireEvent.keyDown(again, { key: "Enter" });
     expect(screen.getByRole("tab")).toHaveTextContent("title-2");
@@ -554,10 +550,10 @@ describe("App", () => {
       fireEvent.click(screen.getByLabelText("新しいタブ"));
     }
     expect(screen.getAllByRole("tab")).toHaveLength(3);
-    fireEvent.contextMenu(screen.getByText("端末 1"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     fireEvent.click(screen.getByRole("menuitem", { name: "右のタブを閉じる" }));
     expect(screen.getAllByRole("tab")).toHaveLength(1);
-    expect(screen.getByText("端末 1")).toBeInTheDocument();
+    expect(screen.getAllByText("ターミナル")[0]).toBeInTheDocument();
   });
 
   it("タブを右クリックして、「他のタブを閉じる」を選ぶと、そのタブだけを残す", async () => {
@@ -565,10 +561,10 @@ describe("App", () => {
     for (let i = 0; i < 2; i++) {
       fireEvent.click(screen.getByLabelText("新しいタブ"));
     }
-    fireEvent.contextMenu(screen.getByText("端末 2"));
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
     fireEvent.click(screen.getByRole("menuitem", { name: "他のタブを閉じる" }));
     expect(screen.getAllByRole("tab")).toHaveLength(1);
-    expect(screen.getByText("端末 2")).toBeInTheDocument();
+    expect(screen.getByRole("tab")).toHaveTextContent("ターミナル");
   });
 
   it("最後の 1 つの画面の端末が終了したら、ウィンドウを閉じて終了する", async () => {
@@ -669,11 +665,7 @@ describe("App", () => {
     fireEvent.mouseDown(second, { clientX: 150, button: 0 });
     fireEvent.mouseMove(window, { clientX: 50 });
     fireEvent.mouseUp(window);
-    // 動かしたタブ (選んでいる方) が先頭になる. 名前は, 並びではなく, タブごとの番号のまま.
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "端末 2",
-      "端末 1",
-    ]);
+    // 動かしたタブ (選んでいる方) が先頭になる.
     expect(screen.getAllByRole("tab")[0]).toHaveAttribute(
       "aria-selected",
       "true",
