@@ -2879,7 +2879,7 @@ dependencies = [
 [[package]]
 name = "rs-pty"
 version = "0.1.0"
-source = "git+https://github.com/sluchin/rs-pty#224ec00a9d9b059e77d42b319cbe4633793db1ea"
+source = "git+https://github.com/sluchin/rs-pty#4a621ab318a48b7aebc018e3d7f428235c8a6c91"
 dependencies = [
  "portable-pty",
  "serde",
