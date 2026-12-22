@@ -209,6 +209,77 @@ describe("TerminalView", () => {
     );
   });
 
+  it("開始のない変換の確定は, xterm.js に渡さない (文字の重複を防ぐ)", () => {
+    const { unmount } = render(
+      wrap(<TerminalView id={1} active onExit={onExit} onTitle={onTitle} />),
+    );
+    const container = mocks.terminal.open.mock.calls[0][0] as HTMLElement;
+    const textarea = container.appendChild(document.createElement("textarea"));
+    const received = vi.fn();
+    textarea.addEventListener("compositionend", received);
+    const end = (): void => {
+      fireEvent.compositionEnd(textarea);
+    };
+
+    // 変換中のキーがなければ, 渡す (ほかに送る経路がない)
+    end();
+    expect(received).toHaveBeenCalledTimes(1);
+
+    // 開始がなく, 変換中のキーがあれば, 渡さない
+    fireEvent.keyDown(textarea, { keyCode: 229 });
+    end();
+    expect(received).toHaveBeenCalledTimes(1);
+
+    // 開始があれば, 渡す
+    fireEvent.keyDown(textarea, { keyCode: 229 });
+    fireEvent.compositionStart(textarea);
+    end();
+    expect(received).toHaveBeenCalledTimes(2);
+
+    unmount();
+    fireEvent.keyDown(textarea, { keyCode: 229 });
+    end();
+    expect(received).toHaveBeenCalledTimes(3);
+  });
+
+  it("送ったあとの入力欄は空にする (残った文字の送り直しを防ぐ)", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        wrap(<TerminalView id={1} active onExit={onExit} onTitle={onTitle} />),
+      );
+      const container = mocks.terminal.open.mock.calls[0][0] as HTMLElement;
+      const textarea = container.appendChild(
+        document.createElement("textarea"),
+      );
+
+      textarea.value = " ";
+      fireEvent.input(textarea);
+      expect(textarea.value).toBe(" ");
+      vi.runAllTimers();
+      expect(textarea.value).toBe("");
+
+      // 変換中の入力は, 残す
+      textarea.value = "ｗ";
+      fireEvent.input(textarea, { isComposing: true });
+      vi.runAllTimers();
+      expect(textarea.value).toBe("ｗ");
+
+      fireEvent.compositionEnd(textarea);
+      vi.runAllTimers();
+      expect(textarea.value).toBe("");
+
+      // 空にする前に次の変換が始まれば, 残す
+      textarea.value = "を";
+      fireEvent.compositionEnd(textarea);
+      fireEvent.compositionStart(textarea);
+      vi.runAllTimers();
+      expect(textarea.value).toBe("を");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("キー入力を疑似端末へ送る", async () => {
     render(
       wrap(

@@ -120,6 +120,38 @@ export default function TerminalView({
     terminal.open(container);
     fit.fit();
     terminalRef.current = terminal;
+    // 入力ソースを切り替えた直後の確定は, WebKitGTK が compositionstart を出さないことがある.
+    // このとき xterm.js は, 変換中のキー (keyCode 229) の分と compositionend の分で, 同じ文字列を 2 回送る.
+    // 開始のない compositionend は, xterm.js より先に (祖先の捕捉の段階で) 止めて, キーの分だけを送らせる.
+    // また, 入力欄に文字が残ると, キーの分の差分がずれて, 残った文字まで送り直す. 送ったあとは空にする.
+    let composing = false;
+    let processKey = false;
+    // xterm.js の送信 (先に登録した setTimeout) より後に空にする. 次の変換が始まっていれば, 残す.
+    const clearLater = (event: Event): void => {
+      const textarea = event.target as HTMLTextAreaElement;
+      setTimeout(() => {
+        if (!composing) textarea.value = "";
+      }, 0);
+    };
+    const onInput = (event: Event): void => {
+      if (!(event as InputEvent).isComposing) clearLater(event);
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      processKey = event.keyCode === 229;
+    };
+    const onCompositionStart = (): void => {
+      composing = true;
+    };
+    const onCompositionEnd = (event: Event): void => {
+      // キーの分が無いとき (keyCode 229 が来ていない) は, 文字を失わないように, そのまま渡す.
+      if (!composing && processKey) event.stopPropagation();
+      composing = false;
+      clearLater(event);
+    };
+    container.addEventListener("input", onInput, true);
+    container.addEventListener("keydown", onKeyDown, true);
+    container.addEventListener("compositionstart", onCompositionStart, true);
+    container.addEventListener("compositionend", onCompositionEnd, true);
     const handle: PaneHandle = {
       find: () => {
         setSearching(true);
@@ -186,6 +218,14 @@ export default function TerminalView({
       handleRef.current = null;
       registry?.delete(id);
       observer.disconnect();
+      container.removeEventListener("input", onInput, true);
+      container.removeEventListener("keydown", onKeyDown, true);
+      container.removeEventListener(
+        "compositionstart",
+        onCompositionStart,
+        true,
+      );
+      container.removeEventListener("compositionend", onCompositionEnd, true);
       title.dispose();
       input.dispose();
       unlisteners.forEach((unlisten) => unlisten());
