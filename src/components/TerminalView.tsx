@@ -202,6 +202,9 @@ export default function TerminalView({
       });
 
     const refit = (): void => {
+      // 非表示のタブ (display: none) では, FitAddon が "100%" を 100px と読み, 10 桁ほどに縮める.
+      // 縮んだあいだの出力は崩れるので, 直さない. 表示に戻ると, ResizeObserver がもう一度呼ぶ.
+      if (container.getClientRects().length === 0) return;
       fit.fit();
       resizePty(id, terminal.rows, terminal.cols).catch((e) =>
         log.debug("resize_pty failed", e),

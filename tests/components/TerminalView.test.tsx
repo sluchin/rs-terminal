@@ -117,6 +117,10 @@ describe("TerminalView", () => {
   const unlistenExit = vi.fn();
 
   beforeEach(() => {
+    // jsdom はレイアウトしないので, 表示されていることにする
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([
+      {},
+    ] as unknown as DOMRectList);
     vi.clearAllMocks();
     vi.stubGlobal(
       "ResizeObserver",
@@ -443,6 +447,28 @@ describe("TerminalView", () => {
     resizeCallback();
     expect(mocks.fit).toHaveBeenCalledOnce();
     expect(mocks.api.resizePty).toHaveBeenCalledWith(3, 24, 80);
+  });
+
+  it("非表示のあいだは、大きさを変えない (出力の崩れを防ぐ)", async () => {
+    render(
+      wrap(
+        <TerminalView
+          id={3}
+          active={false}
+          onExit={onExit}
+          onTitle={onTitle}
+        />,
+      ),
+    );
+    await act(async () => {});
+    mocks.fit.mockClear();
+    mocks.api.resizePty.mockClear();
+    vi.mocked(Element.prototype.getClientRects).mockReturnValue(
+      [] as unknown as DOMRectList,
+    );
+    resizeCallback();
+    expect(mocks.fit).not.toHaveBeenCalled();
+    expect(mocks.api.resizePty).not.toHaveBeenCalled();
   });
 
   it("消えるときに、後始末をして疑似端末を終了する", async () => {
