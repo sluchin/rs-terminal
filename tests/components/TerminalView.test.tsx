@@ -91,12 +91,13 @@ const config: Config = {
   logAppend: true,
   logPlain: true,
   logTimestamp: false,
+  imeWorkaround: true,
   keybindings: DEFAULT_KEYBINDINGS,
 };
 
 /** 設定を渡して, 表示する. */
-const wrap = (ui: ReactElement) => (
-  <ConfigContext.Provider value={config}>{ui}</ConfigContext.Provider>
+const wrap = (ui: ReactElement, value: Config = config) => (
+  <ConfigContext.Provider value={value}>{ui}</ConfigContext.Provider>
 );
 
 /** ResizeObserver の偽物. 作った 1 つを, テストから動かす. */
@@ -244,6 +245,34 @@ describe("TerminalView", () => {
     fireEvent.keyDown(textarea, { keyCode: 229 });
     end();
     expect(received).toHaveBeenCalledTimes(3);
+  });
+
+  it("設定で対応を切ると, イベントを止めず, 入力欄も空にしない", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        wrap(<TerminalView id={1} active onExit={onExit} onTitle={onTitle} />, {
+          ...config,
+          imeWorkaround: false,
+        }),
+      );
+      const container = mocks.terminal.open.mock.calls[0][0] as HTMLElement;
+      const textarea = container.appendChild(
+        document.createElement("textarea"),
+      );
+      const received = vi.fn();
+      textarea.addEventListener("compositionend", received);
+
+      textarea.value = "を";
+      fireEvent.input(textarea);
+      fireEvent.keyDown(textarea, { keyCode: 229 });
+      fireEvent.compositionEnd(textarea);
+      vi.runAllTimers();
+      expect(received).toHaveBeenCalledTimes(1);
+      expect(textarea.value).toBe("を");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("送ったあとの入力欄は空にする (残った文字の送り直しを防ぐ)", () => {

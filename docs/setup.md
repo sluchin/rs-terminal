@@ -110,7 +110,16 @@ rs-terminal/
 - バックエンドは `src-tauri/src/logging.rs` で、標準エラー出力とログファイル (`<データディレクトリ>/rsterminal/logs/rsterminal.log`。5 MB で世代送り、3 世代) へ出します。場所と見かたは [README.md](../README.md) にあります。
 - レベルは、環境変数 `RUST_LOG` で上書きできます (既定は、デバッグ版がデバッグ以上、リリース版が情報以上)。
 - フロントエンドは loglevel を使います。`src/services/logForwarder.ts` が、ログを開発者ツールのコンソールに加えて、`log_frontend_message` コマンドでバックエンドへ転送します (機能ごとのロガーの名前は `front/<名前>` になります)。
-- 端末の入出力の内容や、パスワードなどの秘密は、ログに書きません。
+- 端末の入出力の内容や、パスワードなどの秘密は、ログに書きません。例外として、`src/imeMonitor.ts` は、IME で確定した文字と送った文字が食い違ったときに、両方の文字を警告に書きます (ロガーの名前は `ime`)。
+
+## IME の対応を外せるか確かめる
+
+`src/imeWorkaround.ts` は、WebKitGTK が変換の開始を知らせないときに、確定した文字が 2 回入力される不具合を避けます。xterm.js や WebKitGTK を更新したら、次の手順で、まだ必要かを確かめます。xterm.js の版が変わると、`tests/imeUpstream.test.ts` が失敗します。
+
+1. 設定ファイルに `"imeWorkaround": false` を書き、rsterminal を開き直します。
+2. 英語入力で何文字か打ってから、日本語入力に切り替え、変換して確定します。これを数回くり返します。
+3. 文字が 2 回入力されず、ログに `IME input anomaly` の警告がなければ、対応は不要です。`src/imeWorkaround.ts`、その呼び出し、`tests/imeUpstream.test.ts`、設定の `imeWorkaround` を消します。監視 (`src/imeMonitor.ts`) は残します。
+4. まだ起きる場合は、`tests/imeUpstream.test.ts` の `CHECKED_VERSION` を、新しい版に直します。
 
 ## GitHub Actions
 

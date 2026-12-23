@@ -105,6 +105,7 @@ const config: Config = {
   logAppend: true,
   logPlain: true,
   logTimestamp: false,
+  imeWorkaround: true,
   keybindings: DEFAULT_KEYBINDINGS,
 };
 

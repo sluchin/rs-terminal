@@ -90,6 +90,8 @@ pub struct Config {
     pub log_timestamp: bool,
     /// キーの割り当て.
     pub keybindings: Keybindings,
+    /// IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする.
+    pub ime_workaround: bool,
 }
 
 impl Default for Config {
@@ -107,6 +109,7 @@ impl Default for Config {
             log_plain: true,
             log_timestamp: false,
             keybindings: Keybindings::default(),
+            ime_workaround: true,
         }
     }
 }
