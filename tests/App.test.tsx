@@ -106,6 +106,7 @@ const config: Config = {
   logPlain: true,
   logTimestamp: false,
   imeWorkaround: true,
+  checkForUpdates: true,
   keybindings: DEFAULT_KEYBINDINGS,
 };
 

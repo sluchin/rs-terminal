@@ -77,7 +77,7 @@ def session(workdir, workaround):
     shell.chmod(0o755)
     config = Path(os.environ["XDG_CONFIG_HOME"]) / "rsterminal" / "config.json"
     config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text(json.dumps({"shell": str(shell), "imeWorkaround": workaround}))
+    config.write_text(json.dumps({"shell": str(shell), "imeWorkaround": workaround, "checkForUpdates": False}))
 
     results = []
     offset = 0

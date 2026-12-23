@@ -92,6 +92,8 @@ pub struct Config {
     pub keybindings: Keybindings,
     /// IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする.
     pub ime_workaround: bool,
+    /// 起動のときに, 新しいリリースがあるかを GitHub に問い合わせて, 知らせるか.
+    pub check_for_updates: bool,
 }
 
 impl Default for Config {
@@ -110,6 +112,7 @@ impl Default for Config {
             log_timestamp: false,
             keybindings: Keybindings::default(),
             ime_workaround: true,
+            check_for_updates: true,
         }
     }
 }

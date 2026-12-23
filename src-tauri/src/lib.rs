@@ -72,6 +72,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(pty::PtyState::default())
         .manage(session_log::LogState::default())
         .manage(commands::window::WindowCounter::default())

@@ -10,6 +10,7 @@ import log from "loglevel";
 import AboutDialog from "@/components/AboutDialog";
 import AppMenu from "@/components/AppMenu";
 import PaneTree from "@/components/PaneTree";
+import UpdateNotice from "@/components/UpdateNotice";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
 import { defaultLogName } from "@/logFile";
@@ -232,6 +233,7 @@ export default function App(): ReactElement | null {
               </button>
             </div>
           )}
+          <UpdateNotice enabled={loaded.config.checkForUpdates} />
           {logError !== null && (
             <div role="alert" className="config-error">
               <div>

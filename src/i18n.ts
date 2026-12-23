@@ -63,6 +63,8 @@ const JA: Catalog = {
   "Key binding {name} ({text}): {reason}":
     "キーの割り当て {name} ({text}): {reason}",
   "the same key as {other}": "{other} と同じキー",
+  "Version {version} is available": "新しい版 {version} があります",
+  "Open the release page": "リリースページを開く",
 };
 
 /** 言語ごとの翻訳の表. */

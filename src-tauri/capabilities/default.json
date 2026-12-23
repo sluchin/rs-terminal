@@ -9,6 +9,10 @@
   "permissions": [
     "core:default",
     "core:window:allow-close",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://github.com/sluchin/rs-terminal/releases/*" }]
+    },
     "allow-start-pty",
     "allow-list-shells",
     "allow-write-pty",
