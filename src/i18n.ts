@@ -1,6 +1,6 @@
 /**
  * 画面の文字列の多言語化. 元の文字列は英語で, キーも英語の文字列にする.
- * 言語は, バックエンドが環境変数 (`LC_ALL`, `LC_MESSAGES`, `LANG`) から決める. 取れなければ, `navigator.language` を使う.
+ * 言語は, バックエンドが環境変数 (`LC_ALL`, `LC_MESSAGES`, `LANG`), 無ければ OS の表示言語から決める. 取れなければ, `navigator.language` を使う.
  * 翻訳が無い言語と, 翻訳が無い文字列は, 英語のまま出す.
  */
 
@@ -166,7 +166,7 @@ export function translateMessage(message: string): string {
 }
 
 /**
- * バックエンドから, 環境変数で決めた言語を取って, 使う言語にする. 取れなければ, `navigator.language` のまま.
+ * バックエンドから, 環境変数か OS の設定で決めた言語を取って, 使う言語にする. 取れなければ, `navigator.language` のまま.
  */
 export async function initLanguage(): Promise<void> {
   try {
