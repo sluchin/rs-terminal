@@ -11,6 +11,9 @@ log.setLevel(import.meta.env.DEV ? "debug" : "info");
 // ログを, 開発者ツールのコンソールに加えて, バックエンドのログファイルにも残す
 installLogForwarding();
 
+// WebView の標準の右クリックメニュー (再読み込みなど) は出さない. アプリのメニューは, それぞれの画面が出す.
+document.addEventListener("contextmenu", (event) => event.preventDefault());
+
 // 画面の言語を、バックエンドから受け取ってから、描く
 void initLanguage().then(() => {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
