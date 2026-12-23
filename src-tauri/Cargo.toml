@@ -1,6 +1,6 @@
 [package]
 name = "rsterminal"
-version = "0.6.0"
+version = "0.7.0"
 description = "A terminal emulator built with Tauri"
 authors = ["Tetsuya Higashi"]
 edition = "2021"
