@@ -11,6 +11,7 @@ import {
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
+import { WebglAddon } from "@xterm/addon-webgl";
 import log from "loglevel";
 import ContextMenu from "@/components/ContextMenu";
 import { ConfigContext } from "@/configContext";
@@ -120,6 +121,18 @@ export default function TerminalView({
     terminal.loadAddon(search);
     searchRef.current = search;
     terminal.open(container);
+    // 描画は WebGL で速くする. 使えない環境や, コンテキストを失ったときは, xterm.js の DOM 描画に戻る.
+    try {
+      const webgl = new WebglAddon();
+      webgl.onContextLoss(() => {
+        log.warn("WebGL context lost, using the DOM renderer");
+        webgl.dispose();
+      });
+      terminal.loadAddon(webgl);
+      log.info("WebGL renderer enabled");
+    } catch (e) {
+      log.warn("WebGL renderer is not available", e);
+    }
     fit.fit();
     terminalRef.current = terminal;
     // 監視は, 対応がイベントを止めても受け取れるように, 同じ要素に付ける.

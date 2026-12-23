@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => {
     terminal,
     search,
     fit: vi.fn(),
+    webgl: { onContextLoss: vi.fn(), dispose: vi.fn() },
+    webglFails: false,
     inputDispose: vi.fn(),
     titleDispose: vi.fn(),
     api: {
@@ -54,6 +56,12 @@ vi.mock("@xterm/addon-fit", () => ({
 vi.mock("@xterm/addon-search", () => ({
   SearchAddon: vi.fn(function () {
     return mocks.search;
+  }),
+}));
+vi.mock("@xterm/addon-webgl", () => ({
+  WebglAddon: vi.fn(function () {
+    if (mocks.webglFails) throw new Error("no WebGL");
+    return mocks.webgl;
   }),
 }));
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
@@ -212,6 +220,30 @@ describe("TerminalView", () => {
         theme: { background: "#101010", foreground: "#eeeeee" },
       }),
     );
+  });
+
+  it("WebGL で描画し, コンテキストを失ったらやめる", () => {
+    render(
+      wrap(<TerminalView id={1} active onExit={onExit} onTitle={onTitle} />),
+    );
+    expect(mocks.terminal.loadAddon).toHaveBeenCalledWith(mocks.webgl);
+    const lose = mocks.webgl.onContextLoss.mock.calls[0][0] as () => void;
+    lose();
+    expect(mocks.webgl.dispose).toHaveBeenCalled();
+  });
+
+  it("WebGL を使えなくても, 端末を表示する", async () => {
+    mocks.webglFails = true;
+    try {
+      render(
+        wrap(<TerminalView id={1} active onExit={onExit} onTitle={onTitle} />),
+      );
+      await act(async () => {});
+      expect(mocks.terminal.loadAddon).not.toHaveBeenCalledWith(mocks.webgl);
+      expect(mocks.api.startPty).toHaveBeenCalled();
+    } finally {
+      mocks.webglFails = false;
+    }
   });
 
   it("開始のない変換の確定は, xterm.js に渡さない (文字の重複を防ぐ)", () => {
