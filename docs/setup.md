@@ -116,10 +116,26 @@ rs-terminal/
 
 `src/imeWorkaround.ts` は、WebKitGTK が変換の開始を知らせないときに、確定した文字が 2 回入力される不具合を避けます。xterm.js や WebKitGTK を更新したら、次の手順で、まだ必要かを確かめます。xterm.js の版が変わると、`tests/imeUpstream.test.ts` が失敗します。
 
-1. 設定ファイルに `"imeWorkaround": false` を書き、rsterminal を開き直します。
-2. 英語入力で何文字か打ってから、日本語入力に切り替え、変換して確定します。これを数回くり返します。
-3. 文字が 2 回入力されず、ログに `IME input anomaly` の警告がなければ、対応は不要です。`src/imeWorkaround.ts`、その呼び出し、`tests/imeUpstream.test.ts`、設定の `imeWorkaround` を消します。監視 (`src/imeMonitor.ts`) は残します。
-4. まだ起きる場合は、`tests/imeUpstream.test.ts` の `CHECKED_VERSION` を、新しい版に直します。
+```sh
+npm run test:ime
+```
+
+このコマンドは、デバッグ版をビルドし、仮想ディスプレイで rsterminal と Mozc を動かして、キーを打ち、シェルに届いた文字を調べます (`tests/ime/check_ime.py`)。対応を切った場合と、入れた場合の 2 回を実行します。利用者の設定と、動いている ibus は変えません。
+
+必要なパッケージは、Ubuntu の場合、次のとおりです。
+
+```sh
+sudo apt install xvfb xdotool ibus ibus-mozc dbus
+```
+
+| 表示される判定 | することと、終了コード |
+| :--- | :--- |
+| 対応は、まだ必要です | `tests/imeUpstream.test.ts` の `CHECKED_VERSION` を、新しい版に直します (0) |
+| 対応は外せます | `src/imeWorkaround.ts`、その呼び出し、`tests/imeUpstream.test.ts`、設定の `imeWorkaround` を消します。監視 (`src/imeMonitor.ts`) は残します (0) |
+| 対応を入れても、正しく入力できません | 対応を直します (1) |
+| 確かめられません | 表示された理由を取り除いて、実行し直します (2) |
+
+確かめられるのは、Linux の X11 と、ibus と Mozc の組み合わせだけです。Wayland の画面と、ほかの OS は対象外です。
 
 ## GitHub Actions
 

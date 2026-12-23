@@ -18,6 +18,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,tsx}\" && cd src-tauri && cargo fmt && cd .. && npm run format:markdown",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,tsx}\" && cd src-tauri && cargo fmt --check && cd .. && npm run format:markdown:check",
     "test": "vitest run",
+    "test:ime": "tauri build --debug --no-bundle && python3 tests/ime/check_ime.py",
     "test:rust": "cd src-tauri && cargo test",
     "test:all": "npm run test && npm run test:rust",
     "test:watch": "vitest",
