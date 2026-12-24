@@ -3027,7 +3027,7 @@ dependencies = [
 
 [[package]]
 name = "rsterminal"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "chrono",
  "dirs",
