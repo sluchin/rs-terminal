@@ -3018,7 +3018,7 @@ dependencies = [
 [[package]]
 name = "rs-pty"
 version = "0.1.0"
-source = "git+https://github.com/sluchin/rs-pty#5535cf408811c90ecf4a21926a271b2b659a4c88"
+source = "git+https://github.com/sluchin/rs-pty#90c52e5acca8971e5af51e38fd6b82015501b308"
 dependencies = [
  "libc",
  "portable-pty",
