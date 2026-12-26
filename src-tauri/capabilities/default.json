@@ -11,7 +11,7 @@
     "core:window:allow-close",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://github.com/sluchin/rs-terminal/releases/*" }]
+      "allow": [{ "url": "http://*" }, { "url": "https://*" }]
     },
     "allow-start-pty",
     "allow-list-shells",

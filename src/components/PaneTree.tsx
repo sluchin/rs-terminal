@@ -45,7 +45,7 @@ export default function PaneTree({
     return (
       <div
         className={active ? "pane pane-active" : "pane"}
-        onMouseDown={() => onFocus(node.id)}
+        onMouseDownCapture={() => onFocus(node.id)}
       >
         <TerminalView
           id={node.id}

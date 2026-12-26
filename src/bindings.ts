@@ -211,6 +211,8 @@ export type Config_Deserialize = {
 	logTimestamp?: boolean,
 	/**  キーの割り当て. */
 	keybindings?: Keybindings_Deserialize,
+	/**  マウスで選んだ文字列を, ボタンを放したときにコピーするか. */
+	copyOnSelect?: boolean,
 	/**  IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする. */
 	imeWorkaround?: boolean,
 	/**  起動のときに, 新しいリリースがあるかを GitHub に問い合わせて, 知らせるか. */
@@ -243,6 +245,8 @@ export type Config_Serialize = {
 	logTimestamp: boolean,
 	/**  キーの割り当て. */
 	keybindings: Keybindings_Serialize,
+	/**  マウスで選んだ文字列を, ボタンを放したときにコピーするか. */
+	copyOnSelect: boolean,
 	/**  IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする. */
 	imeWorkaround: boolean,
 	/**  起動のときに, 新しいリリースがあるかを GitHub に問い合わせて, 知らせるか. */

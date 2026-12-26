@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -11,9 +10,10 @@ import {
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import log from "loglevel";
-import ContextMenu from "@/components/ContextMenu";
 import { ConfigContext } from "@/configContext";
 import { installImeMonitor } from "@/imeMonitor";
 import { installImeWorkaround } from "@/imeWorkaround";
@@ -31,6 +31,11 @@ import {
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
 import { t } from "@/i18n";
+
+/** リンクを, 既定のブラウザーで開く. */
+function openLink(url: string): void {
+  openUrl(url).catch((e) => log.error("open_url failed", e));
+}
 
 /** {@link TerminalView} の引数. */
 export interface TerminalViewProps {
@@ -52,6 +57,9 @@ export interface TerminalViewProps {
  * 文字のフォントと大きさ, 配色は, 設定 ({@link ConfigContext}) に従う.
  * 検索の入力欄を持つ (キー操作の `find` で開く. Enter で次, Shift+Enter で前, Esc で閉じる).
  * 選んだ文字列のコピーと貼り付けは, キー操作 (`copy`, `paste`) で行う.
+ * Tera Term と同じく, 右クリックで貼り付ける. 設定の `copyOnSelect` が有効なら,
+ * マウスで選んでボタンを放したときにコピーする.
+ * http と https のリンクは, ダブルクリックで開く.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
  * 表示の大きさが変わったら, 端末と疑似端末の大きさを合わせる.
  * 消えるときに, 疑似端末を終了する.
@@ -80,12 +88,8 @@ export default function TerminalView({
   const [findRequests, setFindRequests] = useState(0);
   const terminalRef = useRef<Terminal | null>(null);
   const handleRef = useRef<PaneHandle | null>(null);
-  // 右クリックのメニュー. 開いた位置と, そのときにコピーできるか.
-  const [menu, setMenu] = useState<{
-    x: number;
-    y: number;
-    canCopy: boolean;
-  } | null>(null);
+  // マウスが乗っているリンクの URL. リンクの上でなければ null.
+  const linkRef = useRef<string | null>(null);
   const onExitRef = useRef(onExit);
   // 端末を作るときの設定. 作ったあとの変更は, 下の別の effect で反映する (シェルは作り直さない).
   const configRef = useRef(config);
@@ -108,7 +112,23 @@ export default function TerminalView({
   useEffect(() => {
     const container = containerRef.current as HTMLDivElement;
     const config = configRef.current;
+    // リンクは, 行き先が分かるよう, 乗せているあいだ URL を出す (OSC 8 のリンクは, 文字と URL が違いうる).
+    const hover = (_event: globalThis.MouseEvent, url: string): void => {
+      linkRef.current = url;
+      container.title = url;
+    };
+    const leave = (): void => {
+      linkRef.current = null;
+      container.removeAttribute("title");
+    };
+    // 誤って開かないよう, 左のダブルクリックでだけ開く (`detail` は, 続けて押した回数).
+    const activate = (event: globalThis.MouseEvent, url: string): void => {
+      if (event.button === 0 && event.detail === 2) openLink(url);
+    };
     const terminal = new Terminal({
+      linkHandler: { activate, hover, leave },
+      // 右クリックは貼り付けに使うので, 単語は選ばない (macOS の既定は選ぶ).
+      rightClickSelectsWord: false,
       fontFamily: config.fontFamily,
       fontSize: config.fontSize,
       scrollback: config.scrollback,
@@ -120,6 +140,7 @@ export default function TerminalView({
     const search = new SearchAddon();
     terminal.loadAddon(search);
     searchRef.current = search;
+    terminal.loadAddon(new WebLinksAddon(activate, { hover, leave }));
     terminal.open(container);
     // 描画は WebGL で速くする. 使えない環境や, コンテキストを失ったときは, xterm.js の DOM 描画に戻る.
     try {
@@ -135,6 +156,29 @@ export default function TerminalView({
     }
     fit.fit();
     terminalRef.current = terminal;
+    // 右ボタンは貼り付けに使う. アプリ (Claude Code など) がマウスの通知を求めていても渡さない.
+    // 渡すと, アプリの側でも貼り付けて, 2 回入力されることがある.
+    const keepRightButton = (event: globalThis.MouseEvent): void => {
+      if (event.button === 2) event.stopPropagation();
+    };
+    container.addEventListener("mousedown", keepRightButton, true);
+    // 選んで放したらコピーする. 検索も一致した所を選ぶので, 選択の変化ではなく, マウスの操作で決める.
+    // 端末の外で放すこともあるので, 放すほうは window で受ける (xterm.js が選択を確定したあとになる).
+    let selecting = false;
+    const startSelecting = (event: globalThis.MouseEvent): void => {
+      if (event.button === 0) selecting = true;
+    };
+    const copySelected = (event: globalThis.MouseEvent): void => {
+      if (!selecting || event.button !== 0) return;
+      selecting = false;
+      if (!configRef.current.copyOnSelect) return;
+      // リンクを開くダブルクリックは, 単語を選んでも, コピーしない.
+      if (event.detail === 2 && linkRef.current !== null) return;
+      handle.copy().catch((e) => log.error("copy failed", e));
+    };
+    // アプリがマウスを使うなかの Shift での選択は, xterm.js が伝播を止めるので, キャプチャで受ける.
+    container.addEventListener("mousedown", startSelecting, true);
+    window.addEventListener("mouseup", copySelected);
     // 監視は, 対応がイベントを止めても受け取れるように, 同じ要素に付ける.
     const monitor = installImeMonitor(container);
     const removeWorkaround = installImeWorkaround(
@@ -211,6 +255,10 @@ export default function TerminalView({
       handleRef.current = null;
       registry?.delete(id);
       observer.disconnect();
+      container.removeEventListener("mousedown", keepRightButton, true);
+      container.removeEventListener("mousedown", startSelecting, true);
+      window.removeEventListener("mouseup", copySelected);
+      leave();
       removeWorkaround();
       monitor.dispose();
       title.dispose();
@@ -292,24 +340,17 @@ export default function TerminalView({
 
   const onContextMenu = (event: MouseEvent<HTMLDivElement>): void => {
     event.preventDefault();
-    setMenu({
-      x: event.clientX,
-      y: event.clientY,
-      canCopy: (terminalRef.current as Terminal).getSelection() !== "",
-    });
+    terminalRef.current?.focus();
+    handleRef.current?.paste().catch((e) => log.error("paste failed", e));
   };
 
-  const closeMenu = useCallback(() => {
-    setMenu(null);
-    terminalRef.current?.focus();
-  }, []);
-
-  const report = (name: string) => (e: unknown) =>
-    log.error(`${name} failed`, e);
-
   return (
-    <div className="terminal-wrapper" onContextMenu={onContextMenu}>
-      <div ref={containerRef} className="terminal-view" />
+    <div className="terminal-wrapper">
+      <div
+        ref={containerRef}
+        className="terminal-view"
+        onContextMenu={onContextMenu}
+      />
       {searching && (
         <div className="search-bar" role="search">
           <input
@@ -360,30 +401,6 @@ export default function TerminalView({
             ×
           </button>
         </div>
-      )}
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={closeMenu}
-          items={[
-            {
-              label: t("Copy"),
-              disabled: !menu.canCopy,
-              onSelect: () =>
-                void handleRef.current?.copy().catch(report("copy")),
-            },
-            {
-              label: t("Paste"),
-              onSelect: () =>
-                void handleRef.current?.paste().catch(report("paste")),
-            },
-            {
-              label: t("Search"),
-              onSelect: () => handleRef.current?.find(),
-            },
-          ]}
-        />
       )}
     </div>
   );

@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => {
     terminal,
     search,
     fit: vi.fn(),
+    openUrl: vi.fn(),
+    webLinks: vi.fn(),
     webgl: { onContextLoss: vi.fn(), dispose: vi.fn() },
     webglFails: false,
     inputDispose: vi.fn(),
@@ -58,6 +60,10 @@ vi.mock("@xterm/addon-search", () => ({
     return mocks.search;
   }),
 }));
+vi.mock("@xterm/addon-web-links", () => ({
+  WebLinksAddon: mocks.webLinks,
+}));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@xterm/addon-webgl", () => ({
   WebglAddon: vi.fn(function () {
     if (mocks.webglFails) throw new Error("no WebGL");
@@ -99,6 +105,7 @@ const config: Config = {
   logAppend: true,
   logPlain: true,
   logTimestamp: false,
+  copyOnSelect: true,
   imeWorkaround: true,
   checkForUpdates: true,
   keybindings: DEFAULT_KEYBINDINGS,
@@ -151,6 +158,10 @@ describe("TerminalView", () => {
       return { dispose: mocks.titleDispose };
     });
     mocks.api.startPty.mockResolvedValue(undefined);
+    mocks.openUrl.mockResolvedValue(undefined);
+    mocks.webLinks.mockImplementation(function () {
+      return {};
+    });
     mocks.api.writePty.mockResolvedValue(undefined);
     mocks.api.resizePty.mockResolvedValue(undefined);
     mocks.api.stopPty.mockResolvedValue(undefined);
@@ -660,74 +671,27 @@ describe("TerminalView", () => {
       expect(mocks.terminal.paste).toHaveBeenCalledWith("pasted text");
     });
 
-    describe("右クリックのメニュー", () => {
-      const openMenu = async (selection: string) => {
-        mocks.terminal.getSelection.mockReturnValue(selection);
-        const view = await setup();
-        fireEvent.contextMenu(
-          view.container.querySelector(".terminal-wrapper")!,
-          {
-            clientX: 12,
-            clientY: 34,
-          },
-        );
-        return view;
+    describe("右クリック", () => {
+      const rightClick = async () => {
+        const { container } = await setup();
+        const element = container.querySelector(".terminal-view") as Element;
+        const notPrevented = fireEvent.contextMenu(element);
+        await act(async () => {});
+        return notPrevented;
       };
 
-      it("右クリックで、クリックした位置にメニューを開く", async () => {
-        await openMenu("abc");
-        const menu = screen.getByRole("menu");
-        expect(menu.style.left).toBe("12px");
-        expect(menu.style.top).toBe("34px");
-      });
-
-      it("選んでいる文字列があれば、コピーできる。選ぶと、コピーして閉じる", async () => {
-        await openMenu("abc");
-        fireEvent.click(screen.getByRole("menuitem", { name: "コピー" }));
-        await act(async () => {});
-        expect(mocks.api.writeClipboard).toHaveBeenCalledWith("abc");
+      it("メニューを出さずに、クリップボードの文字列を貼り付ける", async () => {
+        mocks.api.readClipboard.mockResolvedValue("pasted");
+        expect(await rightClick()).toBe(false);
         expect(screen.queryByRole("menu")).toBeNull();
         expect(mocks.terminal.focus).toHaveBeenCalled();
-      });
-
-      it("何も選んでいなければ、コピーは選べない", async () => {
-        await openMenu("");
-        expect(
-          (
-            screen.getByRole("menuitem", {
-              name: "コピー",
-            }) as HTMLButtonElement
-          ).disabled,
-        ).toBe(true);
-      });
-
-      it("貼り付けを選ぶと、クリップボードの文字列を貼り付ける", async () => {
-        mocks.api.readClipboard.mockResolvedValue("pasted");
-        await openMenu("");
-        fireEvent.click(screen.getByRole("menuitem", { name: "貼り付け" }));
-        await act(async () => {});
         expect(mocks.terminal.paste).toHaveBeenCalledWith("pasted");
       });
 
       it("貼り付けに失敗しても、例外にしない", async () => {
         mocks.api.readClipboard.mockRejectedValue(new Error("denied"));
-        await openMenu("");
-        fireEvent.click(screen.getByRole("menuitem", { name: "貼り付け" }));
-        await act(async () => {});
+        await rightClick();
         expect(mocks.terminal.paste).not.toHaveBeenCalled();
-      });
-
-      it("検索を選ぶと、検索の入力欄を開く", async () => {
-        await openMenu("");
-        fireEvent.click(screen.getByRole("menuitem", { name: "検索" }));
-        await act(async () => {});
-        expect(screen.getByLabelText("検索")).toBeTruthy();
-      });
-
-      it("Esc で閉じる", async () => {
-        await openMenu("");
-        fireEvent.keyDown(window, { key: "Escape" });
-        expect(screen.queryByRole("menu")).toBeNull();
       });
     });
 
@@ -846,6 +810,169 @@ describe("TerminalView", () => {
       await act(async () => registry.get(3)?.find());
       fireEvent.click(screen.getByLabelText("検索を閉じる"));
       expect(screen.queryByRole("search")).toBeNull();
+    });
+  });
+
+  describe("リンクとマウス", () => {
+    const URL_TEXT = "https://example.com/a";
+
+    type Activate = (event: MouseEvent, url: string) => void;
+    type Hover = { hover: Activate; leave: () => void };
+
+    /** 表示して, リンクのアドオンに渡した処理と, 端末を載せる要素を返す. */
+    const setup = async () => {
+      const view = render(
+        wrap(
+          <TerminalView
+            id={3}
+            active={false}
+            onExit={onExit}
+            onTitle={onTitle}
+          />,
+        ),
+      );
+      await act(async () => {});
+      const [activate, options] = mocks.webLinks.mock.calls[0] as [
+        Activate,
+        Hover,
+      ];
+      const element = view.container.querySelector(
+        ".terminal-view",
+      ) as HTMLElement;
+      // xterm.js と同じく, 端末を載せる要素の子で受け取る
+      const screenElement = element.appendChild(document.createElement("div"));
+      const received = vi.fn();
+      screenElement.addEventListener("mousedown", received);
+      return { view, activate, options, element, screenElement, received };
+    };
+
+    const hover = (options: Hover) =>
+      act(() => options.hover(new MouseEvent("mousemove"), URL_TEXT));
+
+    const click = (detail: number, button = 0) =>
+      new MouseEvent("mouseup", { detail, button });
+
+    it("左のダブルクリックでだけ、リンクを開く", async () => {
+      const { activate } = await setup();
+      activate(click(1), URL_TEXT);
+      activate(click(2, 2), URL_TEXT);
+      activate(click(3), URL_TEXT);
+      expect(mocks.openUrl).not.toHaveBeenCalled();
+      activate(click(2), URL_TEXT);
+      expect(mocks.openUrl).toHaveBeenCalledWith(URL_TEXT);
+    });
+
+    it("OSC 8 のリンクも、同じ処理で扱う", async () => {
+      const { activate, options } = await setup();
+      const terminalOptions = vi.mocked(Terminal).mock.calls[0][0];
+      expect(terminalOptions?.linkHandler).toEqual({
+        activate,
+        hover: options.hover,
+        leave: options.leave,
+      });
+    });
+
+    it("乗せているあいだ、行き先の URL を出す", async () => {
+      const { options, element } = await setup();
+      await hover(options);
+      expect(element.title).toBe(URL_TEXT);
+      act(() => options.leave());
+      expect(element.hasAttribute("title")).toBe(false);
+    });
+
+    it("開くのに失敗しても、例外にしない", async () => {
+      mocks.openUrl.mockRejectedValue(new Error("denied"));
+      const { activate } = await setup();
+      activate(click(2), URL_TEXT);
+      await act(async () => {});
+      expect(mocks.openUrl).toHaveBeenCalled();
+    });
+
+    it("右ボタンは、xterm.js に渡さない", async () => {
+      const { screenElement, received } = await setup();
+      fireEvent.mouseDown(screenElement, { button: 2 });
+      expect(received).not.toHaveBeenCalled();
+      fireEvent.mouseDown(screenElement, { button: 0 });
+      expect(received).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("選んでコピー", () => {
+    const setup = async (copyOnSelect = true) => {
+      mocks.terminal.getSelection.mockReturnValue("abc");
+      mocks.api.writeClipboard.mockResolvedValue(undefined);
+      const view = render(
+        wrap(
+          <TerminalView
+            id={3}
+            active={false}
+            onExit={onExit}
+            onTitle={onTitle}
+          />,
+          { ...config, copyOnSelect },
+        ),
+      );
+      await act(async () => {});
+      return view.container.querySelector(".terminal-view") as HTMLElement;
+    };
+
+    /** 端末の上で左ボタンを押して, 端末の外で放す. */
+    const drag = async (element: HTMLElement) => {
+      fireEvent.mouseDown(element, { button: 0 });
+      fireEvent.mouseUp(document.body, { button: 0 });
+      await act(async () => {});
+    };
+
+    it("選んでボタンを放すと、コピーする", async () => {
+      await drag(await setup());
+      expect(mocks.api.writeClipboard).toHaveBeenCalledWith("abc");
+    });
+
+    it("xterm.js が押した操作の伝播を止めても、コピーする", async () => {
+      const element = await setup();
+      const screenElement = element.appendChild(document.createElement("div"));
+      screenElement.addEventListener("mousedown", (e) => e.stopPropagation());
+      await drag(screenElement);
+      expect(mocks.api.writeClipboard).toHaveBeenCalledWith("abc");
+    });
+
+    it("端末の外で押した操作と、左以外のボタンでは、コピーしない", async () => {
+      const element = await setup();
+      fireEvent.mouseUp(element, { button: 0 });
+      fireEvent.mouseDown(element, { button: 1 });
+      fireEvent.mouseDown(element, { button: 2 });
+      fireEvent.mouseUp(element, { button: 2 });
+      fireEvent.mouseDown(element, { button: 0 });
+      fireEvent.mouseUp(element, { button: 2 });
+      await act(async () => {});
+      expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
+    });
+
+    it("設定で切ると、コピーしない", async () => {
+      await drag(await setup(false));
+      expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
+    });
+
+    it("リンクを開くダブルクリックでは、コピーしない", async () => {
+      const element = await setup();
+      const [, options] = mocks.webLinks.mock.calls[0] as [
+        unknown,
+        { hover: (event: MouseEvent, url: string) => void },
+      ];
+      act(() =>
+        options.hover(new MouseEvent("mousemove"), "https://example.com/"),
+      );
+      fireEvent.mouseDown(element, { button: 0 });
+      fireEvent.mouseUp(element, { button: 0, detail: 2 });
+      await act(async () => {});
+      expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
+    });
+
+    it("コピーに失敗しても、例外にしない", async () => {
+      const element = await setup();
+      mocks.api.writeClipboard.mockRejectedValue(new Error("denied"));
+      await drag(element);
+      expect(mocks.api.writeClipboard).toHaveBeenCalled();
     });
   });
 });

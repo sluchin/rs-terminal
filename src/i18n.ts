@@ -35,8 +35,6 @@ const JA: Catalog = {
   "Find previous": "前を検索",
   "Find next": "次を検索",
   "Close search": "検索を閉じる",
-  Copy: "コピー",
-  Paste: "貼り付け",
   "Set title": "タイトルを設定",
   "Close tab": "タブを閉じる",
   "Close tabs to the right": "右のタブを閉じる",
