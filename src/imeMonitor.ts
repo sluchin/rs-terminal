@@ -3,6 +3,7 @@
  *
  * 変換で確定した文字列と, その直後に端末から疑似端末へ送った文字列を比べる.
  * 食い違ったときだけ, 両方の文字列と, 直前の IME のイベントを, 警告のログに書く.
+ * 変換していないときの IME のキー (keyCode 229) の直後に, 前に確定した文字列を送った場合も書く.
  */
 
 import log from "loglevel";
@@ -11,6 +12,8 @@ import log from "loglevel";
 export const SETTLE_MS = 50;
 /** ログに添える, 直前のイベントの数. */
 export const HISTORY_SIZE = 20;
+/** 送り直しを調べるために覚えておく, 確定した文字列の数. */
+export const RECENT_SIZE = 5;
 
 /** 食い違いの種類. */
 export type ImeAnomaly = "duplicated" | "resent" | "lost";
@@ -54,6 +57,11 @@ export function installImeMonitor(container: HTMLElement): ImeMonitor {
   const history: string[] = [];
   let sent: string[] = [];
   let previous = "";
+  // 直近に確定した文字列 (2 文字以上. 1 文字の句読点などは, 続けて打つので除く).
+  const recent: string[] = [];
+  let composing = false;
+  // 変換していないときの keydown(229) の直後だけ, 値を持つ.
+  let processKey: ReturnType<typeof setTimeout> | undefined;
   // 比べるのを待っている, 確定した文字列.
   let pending: {
     committed: string;
@@ -80,21 +88,48 @@ export function installImeMonitor(container: HTMLElement): ImeMonitor {
     sent = [];
   };
 
+  const disarm = (): void => {
+    clearTimeout(processKey);
+    processKey = undefined;
+  };
+  // 確定を伴わない送り直し. 確定を待っている間の送信は, settle が比べる.
+  const checkResent = (data: string): void => {
+    if (processKey === undefined || pending !== null) return;
+    const committed = recent.find((text) => data.includes(text));
+    if (committed === undefined) return;
+    logger.warn(
+      `IME input anomaly (resent-without-composition):` +
+        ` committed=${JSON.stringify(committed)} sent=${JSON.stringify(data)}` +
+        ` events=${history.join(" ")}`,
+    );
+  };
+
   // 変換中でないキーの文字は, ログに残さない (パスワードの入力などが入るため).
   const onKeyDown = (event: KeyboardEvent): void => {
     settle();
     sent = [];
     record(event.keyCode === 229 ? "keydown(229)" : "keydown");
+    disarm();
+    if (event.keyCode === 229 && !composing) {
+      // xterm.js の送信 (setTimeout) より後に切れる.
+      processKey = setTimeout(disarm, SETTLE_MS);
+    }
   };
   const onComposition = (event: Event): void => {
     const data = (event as CompositionEvent).data;
     record(`${event.type}(${JSON.stringify(data)})`);
-    if (event.type === "compositionstart") {
+    composing = event.type === "compositionstart";
+    if (composing) {
+      disarm();
       settle();
       sent = [];
     } else if (data !== "") {
       settle();
       pending = { committed: data, timer: setTimeout(settle, SETTLE_MS) };
+      if ([...data].length >= 2) {
+        recent.unshift(data);
+        recent.splice(RECENT_SIZE);
+      }
     }
   };
   const onInput = (event: Event): void => {
@@ -115,6 +150,7 @@ export function installImeMonitor(container: HTMLElement): ImeMonitor {
 
   return {
     sent: (data) => {
+      checkResent(data);
       sent.push(data);
       // 確定を待っていないときの入力 (通常のキー) は, ためない.
       if (sent.length > HISTORY_SIZE) sent.shift();
@@ -122,6 +158,7 @@ export function installImeMonitor(container: HTMLElement): ImeMonitor {
     dispose: () => {
       if (pending !== null) clearTimeout(pending.timer);
       pending = null;
+      disarm();
       for (const [type, listener] of listeners) {
         container.removeEventListener(type, listener as EventListener, true);
       }
