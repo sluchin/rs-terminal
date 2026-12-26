@@ -322,3 +322,78 @@ body,
   color: #e6e6e6;
   cursor: pointer;
 }
+
+.paste-history {
+  width: min(640px, 90vw);
+}
+
+.paste-history-list {
+  max-height: 50vh;
+  margin: 0 0 12px;
+  overflow-y: auto;
+}
+
+.paste-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paste-history h3 {
+  margin: 8px 0 4px;
+  color: #9aa0ad;
+  font-size: 1em;
+}
+
+.paste-history-add {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.paste-history-add textarea {
+  flex: 1;
+  resize: vertical;
+  background: #181a20;
+  border: 1px solid #3b6ea8;
+  color: #e6e6e6;
+  font-family: monospace;
+}
+
+.about.paste-history li button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: none;
+  font-family: monospace;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.about.paste-history li button:hover,
+.about.paste-history li button:focus {
+  background: #3b6ea8;
+}
+
+.paste-history-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.about button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.paste-history li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.about.paste-history li button {
+  flex: 1;
+  min-width: 0;
+}

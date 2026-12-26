@@ -7,6 +7,8 @@ const handles = vi.hoisted(() => ({
   find: vi.fn(),
   copy: vi.fn(),
   paste: vi.fn(),
+  pasteText: vi.fn(),
+  focus: vi.fn(),
 }));
 
 vi.mock("@/components/TerminalView", async () => {
@@ -31,6 +33,8 @@ vi.mock("@/components/TerminalView", async () => {
         find: () => handles.find(id),
         copy: async () => handles.copy(id),
         paste: async () => handles.paste(id),
+        pasteText: (text) => handles.pasteText(id, text),
+        focus: () => handles.focus(id),
       });
       return () => {
         registry?.delete(id);
@@ -59,6 +63,11 @@ vi.mock("@/services/tauriApi", () => ({
   loadConfig: vi.fn(),
   newWindow: vi.fn(),
   quitApp: vi.fn(),
+  readClipboard: vi.fn(),
+  addPasteHistory: vi.fn(),
+  clearPasteHistory: vi.fn(),
+  loadPasteHistory: vi.fn(),
+  removePasteHistory: vi.fn(),
   windowLabel: vi.fn(),
 }));
 
@@ -74,6 +83,11 @@ import {
   newWindow,
   onAboutRequested,
   quitApp,
+  readClipboard,
+  addPasteHistory,
+  clearPasteHistory,
+  loadPasteHistory,
+  removePasteHistory,
   windowLabel,
   type Config,
   type Keybindings,
@@ -91,6 +105,7 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   find: "Mod+Shift+F",
   copy: "Mod+Shift+C",
   paste: "Mod+Shift+V",
+  pasteHistory: "Mod+Shift+H",
 };
 
 const config: Config = {
@@ -106,6 +121,9 @@ const config: Config = {
   logPlain: true,
   logTimestamp: false,
   copyOnSelect: true,
+  rightClickPaste: true,
+  savePasteHistory: true,
+  pasteHistoryDefaults: [],
   imeWorkaround: true,
   checkForUpdates: true,
   keybindings: DEFAULT_KEYBINDINGS,
@@ -683,5 +701,123 @@ describe("App", () => {
       "aria-selected",
       "true",
     );
+  });
+
+  describe("貼り付けの履歴", () => {
+    let entries: string[];
+
+    const open = async () => {
+      fireEvent.keyDown(window, {
+        code: "KeyH",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      await act(async () => {});
+    };
+
+    beforeEach(() => {
+      entries = ["old"];
+      vi.mocked(readClipboard).mockResolvedValue("now");
+      vi.mocked(addPasteHistory).mockImplementation(async (text) => {
+        entries = [text, ...entries];
+      });
+      vi.mocked(loadPasteHistory).mockImplementation(async () => entries);
+      vi.mocked(clearPasteHistory).mockResolvedValue(undefined);
+    });
+
+    it("いまのクリップボードと履歴を出し、選んだ文字列を、選んでいる画面へ貼る", async () => {
+      await renderApp();
+      await open();
+      expect(addPasteHistory).toHaveBeenCalledWith("now", true);
+      expect(screen.getByRole("button", { name: "old" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "now" }));
+      expect(handles.pasteText).toHaveBeenCalledWith(expect.any(Number), "now");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("入力欄の文字列を、履歴に足す。貼り付けのキーは、設定に従う", async () => {
+      await renderApp(null, { paste: "Ctrl+Y" });
+      await open();
+      const input = screen.getByLabelText("追加する文字列");
+      vi.mocked(readClipboard).mockResolvedValue("from browser");
+      fireEvent.keyDown(input, { code: "KeyY", key: "y", ctrlKey: true });
+      await act(async () => {});
+      expect(input).toHaveValue("from browser");
+      fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await act(async () => {});
+      expect(
+        screen.getByRole("button", { name: "from browser" }),
+      ).toBeInTheDocument();
+    });
+
+    it("開いているあいだは、キー操作を後ろの画面へ届けない。閉じると端末に戻る", async () => {
+      await renderApp();
+      await open();
+      fireEvent.keyDown(window, {
+        code: "KeyV",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(handles.paste).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(handles.focus).toHaveBeenCalled();
+    });
+
+    it("「≡」のメニューから開き、消去できる。クリップボードを読めなくても開く", async () => {
+      vi.mocked(readClipboard).mockRejectedValue(new Error("empty"));
+      await renderApp();
+      fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "貼り付けの履歴" }));
+      await act(async () => {});
+      expect(addPasteHistory).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "全履歴を消去" }));
+      await act(async () => {});
+      expect(screen.getByText("履歴はありません")).toBeInTheDocument();
+    });
+
+    it("チェックを付けた文字列だけを消す。失敗しても、例外にしない", async () => {
+      vi.mocked(removePasteHistory).mockImplementation(async (texts) => {
+        entries = entries.filter((entry) => !texts.includes(entry));
+      });
+      await renderApp();
+      await open();
+      fireEvent.click(screen.getByRole("checkbox", { name: "old を選ぶ" }));
+      fireEvent.click(screen.getByRole("button", { name: "選択を削除" }));
+      await act(async () => {});
+      expect(removePasteHistory).toHaveBeenCalledWith(["old"], true);
+      expect(screen.queryByRole("button", { name: "old" })).toBeNull();
+      expect(screen.getByRole("button", { name: "now" })).toBeInTheDocument();
+      vi.mocked(removePasteHistory).mockRejectedValue(new Error("busy"));
+      fireEvent.click(screen.getByRole("checkbox", { name: "now を選ぶ" }));
+      fireEvent.click(screen.getByRole("button", { name: "選択を削除" }));
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: "now" })).toBeInTheDocument();
+    });
+
+    it("消した文字列は、クリップボードに残っていても、開くときに入れ直さない", async () => {
+      await renderApp();
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "全履歴を消去" }));
+      await act(async () => {});
+      fireEvent.keyDown(window, { key: "Escape" });
+      vi.mocked(addPasteHistory).mockClear();
+      await open();
+      expect(addPasteHistory).not.toHaveBeenCalled();
+    });
+
+    it("読み書きや消去に失敗しても、例外にしない", async () => {
+      vi.mocked(addPasteHistory).mockRejectedValue(new Error("full"));
+      vi.mocked(clearPasteHistory).mockRejectedValue(new Error("busy"));
+      await renderApp();
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "全履歴を消去" }));
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: "old" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "Escape" });
+      vi.mocked(loadPasteHistory).mockRejectedValue(new Error("broken"));
+      await open();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
   });
 });

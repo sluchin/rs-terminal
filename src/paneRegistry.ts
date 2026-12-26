@@ -8,6 +8,10 @@ export interface PaneHandle {
   copy: () => Promise<void>;
   /** クリップボードの文字列を貼り付ける. */
   paste: () => Promise<void>;
+  /** 渡した文字列を貼り付けて, 端末にフォーカスを移す. */
+  pasteText: (text: string) => void;
+  /** 端末にフォーカスを移す. */
+  focus: () => void;
 }
 
 /**

@@ -5,6 +5,7 @@ import AppMenu from "@/components/AppMenu";
 const setup = () => {
   const handlers = {
     onNewTab: vi.fn(),
+    onHistory: vi.fn(),
     onNewWindow: vi.fn(),
     onToggleLog: vi.fn(),
     onOpen: vi.fn(),
@@ -24,6 +25,7 @@ describe("AppMenu", () => {
     ).toEqual([
       "新しいタブ",
       "新しいウィンドウ",
+      "貼り付けの履歴",
       "ログを開始...",
       "rsterminal について",
     ]);
@@ -34,7 +36,7 @@ describe("AppMenu", () => {
   });
 
   it("項目を選ぶと、その処理を呼んで、メニューを閉じる", () => {
-    const { onNewTab, onNewWindow, onAbout } = setup();
+    const { onNewTab, onNewWindow, onHistory, onAbout } = setup();
     const button = screen.getByRole("button", { name: "メニュー" });
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("menuitem", { name: "新しいタブ" }));
@@ -46,6 +48,10 @@ describe("AppMenu", () => {
     expect(onNewWindow).toHaveBeenCalledOnce();
 
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole("menuitem", { name: "貼り付けの履歴" }));
+    expect(onHistory).toHaveBeenCalledOnce();
+
+    fireEvent.click(button);
     fireEvent.click(
       screen.getByRole("menuitem", { name: "rsterminal について" }),
     );
@@ -53,8 +59,15 @@ describe("AppMenu", () => {
   });
 
   it("開くときに onOpen を呼び、記録中なら「ログを停止」を出す。選ぶと onToggleLog を呼ぶ", () => {
-    const { onOpen, onToggleLog, onNewTab, onNewWindow, onAbout, rerender } =
-      setup();
+    const {
+      onOpen,
+      onToggleLog,
+      onNewTab,
+      onNewWindow,
+      onHistory,
+      onAbout,
+      rerender,
+    } = setup();
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
     expect(onOpen).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
@@ -62,6 +75,7 @@ describe("AppMenu", () => {
     rerender(
       <AppMenu
         onNewTab={onNewTab}
+        onHistory={onHistory}
         onNewWindow={onNewWindow}
         onToggleLog={onToggleLog}
         onOpen={onOpen}

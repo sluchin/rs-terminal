@@ -13,6 +13,8 @@ pub mod locale;
 pub mod logging;
 /// ネイティブのメニューバーを作るモジュール (macOS のみ).
 pub mod menu;
+/// コピーと貼り付けの履歴を保存するモジュール.
+pub mod paste_history;
 /// 端末の出力をファイルへ記録するモジュール (ログの記録).
 pub mod session_log;
 /// 疑似端末 (PTY) と, 起動するシェルを決める処理は, rs-editor と共通の crate (`rs-pty`) にある.
@@ -41,6 +43,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::session_log::stop_log,
             commands::session_log::is_logging,
             commands::config::load_config,
+            commands::paste_history::load_paste_history,
+            commands::paste_history::add_paste_history,
+            commands::paste_history::clear_paste_history,
+            commands::paste_history::remove_paste_history,
             locale::ui_language,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,
@@ -77,6 +83,7 @@ pub fn run() {
         .manage(session_log::LogState::default())
         .manage(commands::window::WindowCounter::default())
         .manage(config::ConfigPath::default_location())
+        .manage(paste_history::PasteHistory::default_location())
         .setup(|app| {
             if let Some(window) = window_state::main_window(app) {
                 window_state::restore(&window);

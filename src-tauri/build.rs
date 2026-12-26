@@ -17,6 +17,10 @@ const COMMANDS: &[&str] = &[
     "start_log",
     "stop_log",
     "is_logging",
+    "load_paste_history",
+    "add_paste_history",
+    "clear_paste_history",
+    "remove_paste_history",
 ];
 
 fn main() {

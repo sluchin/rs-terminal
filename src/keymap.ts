@@ -5,8 +5,11 @@ import { t } from "@/i18n";
 /** 選んでいる画面 (端末) に届ける操作. レイアウトの状態は変えない. */
 export type PaneCommand = { type: "find" | "copy" | "paste" };
 
-/** キーで呼べる操作. レイアウトを変える操作と, 画面に届ける操作. */
-export type AppAction = LayoutAction | PaneCommand;
+/** 貼り付けの履歴を開く操作. */
+export type HistoryCommand = { type: "pasteHistory" };
+
+/** キーで呼べる操作. レイアウトを変える操作, 画面に届ける操作, 履歴を開く操作. */
+export type AppAction = LayoutAction | PaneCommand | HistoryCommand;
 
 /**
  * 操作が, 画面に届けるものかを調べる.
@@ -36,6 +39,7 @@ const ACTIONS: Array<[KeyAction, AppAction]> = [
   ["find", { type: "find" }],
   ["copy", { type: "copy" }],
   ["paste", { type: "paste" }],
+  ["pasteHistory", { type: "pasteHistory" }],
 ];
 
 /** キー名の別名と, `KeyboardEvent.code` の対応. 英字, 数字, F1 から F12 は, 別に扱う. */

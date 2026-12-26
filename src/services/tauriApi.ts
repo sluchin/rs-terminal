@@ -266,3 +266,44 @@ export function onPtyExit(
     if (event.payload.id === id) handler();
   });
 }
+
+/**
+ * コピーと貼り付けの履歴を読む.
+ *
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
+ * @returns 新しい順の文字列.
+ */
+export function loadPasteHistory(save: boolean): Promise<string[]> {
+  return commands.loadPasteHistory(save);
+}
+
+/**
+ * 文字列を, コピーと貼り付けの履歴に入れる.
+ *
+ * @param text - 入れる文字列.
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
+ */
+export async function addPasteHistory(
+  text: string,
+  save: boolean,
+): Promise<void> {
+  await commands.addPasteHistory(text, save);
+}
+
+/** コピーと貼り付けの履歴を消す. */
+export async function clearPasteHistory(): Promise<void> {
+  await commands.clearPasteHistory();
+}
+
+/**
+ * 指定した文字列だけを, コピーと貼り付けの履歴から消す.
+ *
+ * @param texts - 消す文字列.
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
+ */
+export async function removePasteHistory(
+  texts: string[],
+  save: boolean,
+): Promise<void> {
+  await commands.removePasteHistory(texts, save);
+}

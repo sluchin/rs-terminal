@@ -20,6 +20,7 @@ import { installImeWorkaround } from "@/imeWorkaround";
 import { PaneRegistryContext, type PaneHandle } from "@/paneRegistry";
 import type { Config } from "@/services/tauriApi";
 import {
+  addPasteHistory,
   onPtyExit,
   onPtyOutput,
   readClipboard,
@@ -31,6 +32,11 @@ import {
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
 import { t } from "@/i18n";
+
+/** これより大きく動かしたら, ドラッグとみなす (px). */
+const DRAG_DISTANCE = 4;
+/** アプリがクリップボードへコピーするのを待つ時間 (ミリ秒). */
+const APP_COPY_DELAY = 300;
 
 /** リンクを, 既定のブラウザーで開く. */
 function openLink(url: string): void {
@@ -57,8 +63,8 @@ export interface TerminalViewProps {
  * 文字のフォントと大きさ, 配色は, 設定 ({@link ConfigContext}) に従う.
  * 検索の入力欄を持つ (キー操作の `find` で開く. Enter で次, Shift+Enter で前, Esc で閉じる).
  * 選んだ文字列のコピーと貼り付けは, キー操作 (`copy`, `paste`) で行う.
- * Tera Term と同じく, 右クリックで貼り付ける. 設定の `copyOnSelect` が有効なら,
- * マウスで選んでボタンを放したときにコピーする.
+ * 既定では, Tera Term と同じく, 右クリックで貼り付け (設定の `rightClickPaste`),
+ * マウスで選んでボタンを放したときにコピーする (設定の `copyOnSelect`).
  * http と https のリンクは, ダブルクリックで開く.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
  * 表示の大きさが変わったら, 端末と疑似端末の大きさを合わせる.
@@ -159,18 +165,41 @@ export default function TerminalView({
     // 右ボタンは貼り付けに使う. アプリ (Claude Code など) がマウスの通知を求めていても渡さない.
     // 渡すと, アプリの側でも貼り付けて, 2 回入力されることがある.
     const keepRightButton = (event: globalThis.MouseEvent): void => {
-      if (event.button === 2) event.stopPropagation();
+      if (event.button === 2 && configRef.current.rightClickPaste) {
+        event.stopPropagation();
+      }
     };
     container.addEventListener("mousedown", keepRightButton, true);
     // 選んで放したらコピーする. 検索も一致した所を選ぶので, 選択の変化ではなく, マウスの操作で決める.
     // 端末の外で放すこともあるので, 放すほうは window で受ける (xterm.js が選択を確定したあとになる).
-    let selecting = false;
+    let selecting: { x: number; y: number } | null = null;
+    let reading: number | undefined;
     const startSelecting = (event: globalThis.MouseEvent): void => {
-      if (event.button === 0) selecting = true;
+      if (event.button === 0)
+        selecting = { x: event.clientX, y: event.clientY };
+    };
+    // マウスを使うアプリ (Claude Code など) は, 自分で選んで, クリップボードへ直接コピーする.
+    // ドラッグかダブルクリックのあと, コピーが済むのを待って読み, 履歴に入れる.
+    const rememberAppCopy = (
+      from: { x: number; y: number },
+      event: globalThis.MouseEvent,
+    ): void => {
+      if (terminal.modes.mouseTrackingMode === "none") return;
+      if (terminal.getSelection() !== "") return;
+      const moved = Math.hypot(event.clientX - from.x, event.clientY - from.y);
+      if (moved < DRAG_DISTANCE && event.detail < 2) return;
+      window.clearTimeout(reading);
+      reading = window.setTimeout(() => {
+        readClipboard()
+          .then(remember)
+          .catch((e) => log.debug("read clipboard failed", e));
+      }, APP_COPY_DELAY);
     };
     const copySelected = (event: globalThis.MouseEvent): void => {
-      if (!selecting || event.button !== 0) return;
-      selecting = false;
+      if (selecting === null || event.button !== 0) return;
+      const from = selecting;
+      selecting = null;
+      rememberAppCopy(from, event);
       if (!configRef.current.copyOnSelect) return;
       // リンクを開くダブルクリックは, 単語を選んでも, コピーしない.
       if (event.detail === 2 && linkRef.current !== null) return;
@@ -185,6 +214,11 @@ export default function TerminalView({
       container,
       () => configRef.current.imeWorkaround,
     );
+    const remember = (text: string): void => {
+      addPasteHistory(text, configRef.current.savePasteHistory).catch((e) =>
+        log.error("add_paste_history failed", e),
+      );
+    };
     const handle: PaneHandle = {
       find: () => {
         setSearching(true);
@@ -192,11 +226,20 @@ export default function TerminalView({
       },
       copy: async () => {
         const text = terminal.getSelection();
-        if (text !== "") await writeClipboard(text);
+        if (text === "") return;
+        await writeClipboard(text);
+        remember(text);
       },
       paste: async () => {
-        terminal.paste(await readClipboard());
+        const text = await readClipboard();
+        remember(text);
+        terminal.paste(text);
       },
+      pasteText: (text) => {
+        terminal.focus();
+        terminal.paste(text);
+      },
+      focus: () => terminal.focus(),
     };
     handleRef.current = handle;
     registry?.set(id, handle);
@@ -258,6 +301,7 @@ export default function TerminalView({
       container.removeEventListener("mousedown", keepRightButton, true);
       container.removeEventListener("mousedown", startSelecting, true);
       window.removeEventListener("mouseup", copySelected);
+      window.clearTimeout(reading);
       leave();
       removeWorkaround();
       monitor.dispose();
@@ -340,6 +384,7 @@ export default function TerminalView({
 
   const onContextMenu = (event: MouseEvent<HTMLDivElement>): void => {
     event.preventDefault();
+    if (!config.rightClickPaste) return;
     terminalRef.current?.focus();
     handleRef.current?.paste().catch((e) => log.error("paste failed", e));
   };

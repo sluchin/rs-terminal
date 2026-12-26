@@ -38,6 +38,10 @@ import {
   stopLog,
   getAppInfo,
   loadConfig,
+  loadPasteHistory,
+  addPasteHistory,
+  clearPasteHistory,
+  removePasteHistory,
   newWindow,
   windowLabel,
   onAboutRequested,
@@ -90,6 +94,24 @@ describe("tauriApi", () => {
     invoke.mockResolvedValue(result);
     expect(await loadConfig()).toBe(result);
     expect(invoke).toHaveBeenCalledWith("load_config");
+  });
+
+  it("貼り付けの履歴は、バックエンドのコマンドで読み書きする", async () => {
+    invoke.mockResolvedValue(["a"]);
+    expect(await loadPasteHistory(true)).toEqual(["a"]);
+    expect(invoke).toHaveBeenCalledWith("load_paste_history", { save: true });
+    await addPasteHistory("b", false);
+    expect(invoke).toHaveBeenCalledWith("add_paste_history", {
+      text: "b",
+      save: false,
+    });
+    await clearPasteHistory();
+    expect(invoke).toHaveBeenCalledWith("clear_paste_history");
+    await removePasteHistory(["a"], true);
+    expect(invoke).toHaveBeenCalledWith("remove_paste_history", {
+      texts: ["a"],
+      save: true,
+    });
   });
 
   it("startPty はシェルを渡せる", async () => {

@@ -7,6 +7,8 @@ import { t } from "@/i18n";
 export interface AppMenuProps {
   /** 「新しいタブ」を選んだときに呼ぶ. */
   onNewTab: () => void;
+  /** 「貼り付けの履歴」を選んだときに呼ぶ. */
+  onHistory: () => void;
   /** 「新しいウィンドウ」を選んだときに呼ぶ. */
   onNewWindow: () => void;
   /** 「ログを開始」か「ログを停止」を選んだときに呼ぶ. */
@@ -22,7 +24,7 @@ export interface AppMenuProps {
 /**
  * タブ列の右端に置く, 「≡」のボタンと, アプリのメニュー.
  *
- * メニューには, 新しいタブ, 新しいウィンドウ, ログの開始 (記録中は停止), 「〜について」を出す.
+ * メニューには, 新しいタブ, 新しいウィンドウ, 貼り付けの履歴, ログの開始 (記録中は停止), 「〜について」を出す.
  * ボタンの下に, 右端をそろえて開く. 項目を選ぶ, 外を押す, Esc を押すと, 閉じる.
  *
  * @param props - {@link AppMenuProps}.
@@ -30,6 +32,7 @@ export interface AppMenuProps {
  */
 export default function AppMenu({
   onNewTab,
+  onHistory,
   onNewWindow,
   onToggleLog,
   logging,
@@ -73,6 +76,7 @@ export default function AppMenu({
           items={[
             { label: t("New tab"), onSelect: onNewTab },
             { label: t("New window"), onSelect: onNewWindow },
+            { label: t("Paste history"), onSelect: onHistory },
             {
               label: logging ? t("Stop logging") : t("Start logging..."),
               onSelect: onToggleLog,

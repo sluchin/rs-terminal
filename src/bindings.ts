@@ -123,6 +123,59 @@ export const commands = {
 	 */
 	loadConfig: () => __TAURI_INVOKE<ConfigResult_Serialize>("load_config"),
 	/**
+	 *  履歴を読みます.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 *  * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+	 * 
+	 *  # Returns
+	 * 
+	 *  新しい順の文字列.
+	 */
+	loadPasteHistory: (save: boolean) => __TAURI_INVOKE<string[]>("load_paste_history", { save }),
+	/**
+	 *  文字列を履歴に入れます.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 *  * `text` - 入れる文字列.
+	 *  * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+	 * 
+	 *  # Returns
+	 * 
+	 *  保存に失敗したら, その理由.
+	 */
+	addPasteHistory: (text: string, save: boolean) => __TAURI_INVOKE<null>("add_paste_history", { text, save }),
+	/**
+	 *  履歴をすべて消します.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 * 
+	 *  # Returns
+	 * 
+	 *  ファイルを消せなければ, その理由.
+	 */
+	clearPasteHistory: () => __TAURI_INVOKE<null>("clear_paste_history"),
+	/**
+	 *  指定した文字列だけを, 履歴から消します.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 *  * `texts` - 消す文字列.
+	 *  * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+	 * 
+	 *  # Returns
+	 * 
+	 *  保存に失敗したら, その理由.
+	 */
+	removePasteHistory: (texts: string[], save: boolean) => __TAURI_INVOKE<null>("remove_paste_history", { texts, save }),
+	/**
 	 *  画面の言語を返すコマンド. フロントエンドは、これで、表示する言語を決めます.
 	 * 
 	 *  # Returns
@@ -213,6 +266,12 @@ export type Config_Deserialize = {
 	keybindings?: Keybindings_Deserialize,
 	/**  マウスで選んだ文字列を, ボタンを放したときにコピーするか. */
 	copyOnSelect?: boolean,
+	/**  端末の右クリックで貼り付けるか. false なら, 右ボタンはアプリ (マウスを使うもの) に渡す. */
+	rightClickPaste?: boolean,
+	/**  コピーと貼り付けの履歴を, ファイルに保存するか. */
+	savePasteHistory?: boolean,
+	/**  貼り付けの履歴のダイアログに, いつも出す定型の文字列. */
+	pasteHistoryDefaults?: string[],
 	/**  IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする. */
 	imeWorkaround?: boolean,
 	/**  起動のときに, 新しいリリースがあるかを GitHub に問い合わせて, 知らせるか. */
@@ -247,6 +306,12 @@ export type Config_Serialize = {
 	keybindings: Keybindings_Serialize,
 	/**  マウスで選んだ文字列を, ボタンを放したときにコピーするか. */
 	copyOnSelect: boolean,
+	/**  端末の右クリックで貼り付けるか. false なら, 右ボタンはアプリ (マウスを使うもの) に渡す. */
+	rightClickPaste: boolean,
+	/**  コピーと貼り付けの履歴を, ファイルに保存するか. */
+	savePasteHistory: boolean,
+	/**  貼り付けの履歴のダイアログに, いつも出す定型の文字列. */
+	pasteHistoryDefaults: string[],
 	/**  IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする. */
 	imeWorkaround: boolean,
 	/**  起動のときに, 新しいリリースがあるかを GitHub に問い合わせて, 知らせるか. */
@@ -300,6 +365,8 @@ export type Keybindings_Deserialize = {
 	copy?: string,
 	/**  クリップボードの文字列を, いまの画面へ貼り付ける. */
 	paste?: string,
+	/**  貼り付けの履歴を開く. */
+	pasteHistory?: string,
 };
 
 /**
@@ -330,6 +397,8 @@ export type Keybindings_Serialize = {
 	copy: string,
 	/**  クリップボードの文字列を, いまの画面へ貼り付ける. */
 	paste: string,
+	/**  貼り付けの履歴を開く. */
+	pasteHistory: string,
 };
 
 /**  フロントエンドから送られる, ログの重大度. */

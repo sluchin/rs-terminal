@@ -22,7 +22,8 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 - 画面の中の文字列を検索できる。
 - マウスで選んだ文字列を、コピーできる。クリップボードの文字列を、貼り付けられる。
 - マウスで選んでボタンを放すと、選んだ文字列をコピーする (設定の `copyOnSelect` で切れる)。
-- 右クリックで、クリップボードの文字列を貼り付ける (Tera Term と同じ)。マウスを使うアプリの中でも同じ。
+- 右クリックで、クリップボードの文字列を貼り付ける (Tera Term と同じ)。マウスを使うアプリの中でも同じ。設定の `rightClickPaste` を `false` にすると貼り付けず、右ボタンはアプリに届く。
+- コピーと貼り付けの履歴 (新しい順に 50 件) から選んで貼り付けられる。`Mod+Shift+H` か「≡」メニューの「貼り付けの履歴」で開き、クリックか `Enter` で貼る。矢印か `Ctrl+P`、`Ctrl+N` で移る。ほかのアプリでコピーした文字列は、貼り付けたときと履歴を開いたときに加わる。ダイアログの入力欄に貼って「追加」(`Ctrl+Enter`) でも足せる。項目にチェックを付けて「選択を削除」(`Delete`) で、選んだものだけを消せる。「全履歴を消去」はすべて消す。履歴は全ウィンドウで共通で、`config.json` と同じディレクトリの `paste_history.json` に保存する (パスワードなどをコピーすると、そのまま残る。`savePasteHistory` を `false` にすると保存しない)。
 - `http` と `https` のリンクは、ダブルクリックで開ける。リンクにマウスを乗せると、行き先の URL が出る。
 - マウスを使うアプリ (Claude Code など) の中で文字列を選ぶときは、`Shift` を押しながらドラッグする。
 - タブの名前は、シェルが端末に送るタイトルになる (分割しているときは、選んでいる画面のもの)。タイトルが無いときは「ターミナル」になる。長い名前は、タブの幅で省略して、全体はマウスを乗せると出る。
@@ -48,6 +49,7 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 | `Ctrl+Shift+F` | いまの画面で検索する (`Enter` で次、`Shift+Enter` で前、`Esc` で閉じる) |
 | `Ctrl+Shift+C` | 選んだ文字列をコピーする |
 | `Ctrl+Shift+V` | クリップボードの文字列を貼り付ける |
+| `Ctrl+Shift+H` | 貼り付けの履歴を開く |
 
 macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは、設定の `keybindings` で変えられます (下の「設定」)。
 
@@ -93,6 +95,9 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 | `logPlain` | ログの記録で、色やカーソルの移動などの制御文字を取り除き、文字だけを書く。`false` なら、出力をそのまま書く | `true` |
 | `logTimestamp` | ログの記録で、行の頭に、`[2026-12-14 09:30:00]` の形の時刻を付ける | `false` |
 | `copyOnSelect` | マウスで選んだ文字列を、ボタンを放したときにコピーする | `true` |
+| `rightClickPaste` | 端末の右クリックで貼り付ける | `true` |
+| `savePasteHistory` | コピーと貼り付けの履歴を `paste_history.json` に保存する | `true` |
+| `pasteHistoryDefaults` | 貼り付けの履歴のダイアログに、いつも出す定型の文字列 (例: `["git status"]`) | `[]` |
 | `imeWorkaround` | IME で確定した文字が 2 回入力される不具合を避ける対応を使う | `true` |
 | `checkForUpdates` | 起動のときと、その後は 1 時間ごとに、新しいリリースを GitHub に問い合わせ、あれば画面に知らせる | `true` |
 | `keybindings` | キーの割り当て (下の表)。書いていない操作は、既定のまま | (下の表) |
@@ -114,6 +119,7 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 | `find` | いまの画面で検索する | `Mod+Shift+F` |
 | `copy` | 選んだ文字列をコピーする | `Mod+Shift+C` |
 | `paste` | クリップボードの文字列を貼り付ける | `Mod+Shift+V` |
+| `pasteHistory` | 貼り付けの履歴を開く | `Mod+Shift+H` |
 
 - 修飾キーは `Mod` (Ctrl か Cmd のどちらか)、`Ctrl`、`Cmd` (`Meta` と `Super` も可)、`Alt` (`Option` も可)、`Shift` です。最後が、キーの名前です。
 - キーの名前は、英字、数字、`F1` から `F12`、`PageUp`、`PageDown`、`Home`、`End`、`Tab`、`Enter`、`Space`、`Backspace`、`Delete`、`Insert`、`Up`、`Down`、`Left`、`Right` です。

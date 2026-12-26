@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     onTitleChange: vi.fn(),
     focus: vi.fn(),
     getSelection: vi.fn(),
+    modes: { mouseTrackingMode: "none" },
     paste: vi.fn(),
   };
   const search = {
@@ -41,6 +42,7 @@ const mocks = vi.hoisted(() => {
       onPtyExit: vi.fn(),
       readClipboard: vi.fn(),
       writeClipboard: vi.fn(),
+      addPasteHistory: vi.fn(),
     },
   };
 });
@@ -91,6 +93,7 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   find: "Mod+Shift+F",
   copy: "Mod+Shift+C",
   paste: "Mod+Shift+V",
+  pasteHistory: "Mod+Shift+H",
 };
 
 const config: Config = {
@@ -106,6 +109,9 @@ const config: Config = {
   logPlain: true,
   logTimestamp: false,
   copyOnSelect: true,
+  rightClickPaste: true,
+  savePasteHistory: true,
+  pasteHistoryDefaults: [],
   imeWorkaround: true,
   checkForUpdates: true,
   keybindings: DEFAULT_KEYBINDINGS,
@@ -158,6 +164,7 @@ describe("TerminalView", () => {
       return { dispose: mocks.titleDispose };
     });
     mocks.api.startPty.mockResolvedValue(undefined);
+    mocks.api.addPasteHistory.mockResolvedValue(undefined);
     mocks.openUrl.mockResolvedValue(undefined);
     mocks.webLinks.mockImplementation(function () {
       return {};
@@ -688,6 +695,30 @@ describe("TerminalView", () => {
         expect(mocks.terminal.paste).toHaveBeenCalledWith("pasted");
       });
 
+      it("設定で切ると、貼り付けず、右ボタンを xterm.js に渡す", async () => {
+        const { container } = render(
+          wrap(
+            <TerminalView
+              id={3}
+              active={false}
+              onExit={onExit}
+              onTitle={onTitle}
+            />,
+            { ...config, rightClickPaste: false },
+          ),
+        );
+        await act(async () => {});
+        const element = container.querySelector(".terminal-view") as Element;
+        const child = element.appendChild(document.createElement("div"));
+        const received = vi.fn();
+        child.addEventListener("mousedown", received);
+        fireEvent.mouseDown(child, { button: 2 });
+        expect(fireEvent.contextMenu(element)).toBe(false);
+        await act(async () => {});
+        expect(received).toHaveBeenCalled();
+        expect(mocks.api.readClipboard).not.toHaveBeenCalled();
+      });
+
       it("貼り付けに失敗しても、例外にしない", async () => {
         mocks.api.readClipboard.mockRejectedValue(new Error("denied"));
         await rightClick();
@@ -973,6 +1004,97 @@ describe("TerminalView", () => {
       mocks.api.writeClipboard.mockRejectedValue(new Error("denied"));
       await drag(element);
       expect(mocks.api.writeClipboard).toHaveBeenCalled();
+    });
+  });
+
+  describe("履歴", () => {
+    const setup = async (mode = "vt200", selection = "") => {
+      mocks.terminal.modes.mouseTrackingMode = mode;
+      mocks.terminal.getSelection.mockReturnValue(selection);
+      mocks.api.readClipboard.mockResolvedValue("from app");
+      mocks.api.writeClipboard.mockResolvedValue(undefined);
+      const registry: PaneRegistry = new Map();
+      const view = render(
+        wrap(
+          <PaneRegistryContext.Provider value={registry}>
+            <TerminalView
+              id={3}
+              active={false}
+              onExit={onExit}
+              onTitle={onTitle}
+            />
+          </PaneRegistryContext.Provider>,
+        ),
+      );
+      await act(async () => {});
+      const element = view.container.querySelector(
+        ".terminal-view",
+      ) as HTMLElement;
+      return { handle: registry.get(3)!, element, view };
+    };
+
+    /** 押して, `to` まで動かして放し, アプリがコピーする時間を進める. */
+    const mouse = async (element: Element, to: number, detail = 1) => {
+      vi.useFakeTimers();
+      fireEvent.mouseDown(element, { button: 0, clientX: 0 });
+      fireEvent.mouseUp(element, { button: 0, clientX: to, detail });
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      vi.useRealTimers();
+    };
+
+    it("コピーした文字列と、貼り付けた文字列を残す", async () => {
+      const { handle } = await setup("none", "copied");
+      await act(async () => handle.copy());
+      await act(async () => handle.paste());
+      expect(mocks.api.addPasteHistory.mock.calls).toEqual([
+        ["copied", true],
+        ["from app", true],
+      ]);
+    });
+
+    it("選んだ文字列を渡すと、貼り付けて、フォーカスする", async () => {
+      const { handle } = await setup();
+      handle.pasteText("picked");
+      expect(mocks.terminal.paste).toHaveBeenCalledWith("picked");
+      handle.focus();
+      expect(mocks.terminal.focus).toHaveBeenCalledTimes(2);
+    });
+
+    it("マウスを使うアプリでドラッグかダブルクリックをしたら、クリップボードを残す", async () => {
+      const { element } = await setup();
+      await mouse(element, 50);
+      expect(mocks.api.addPasteHistory).toHaveBeenCalledWith("from app", true);
+      mocks.api.addPasteHistory.mockClear();
+      await mouse(element, 0, 2);
+      expect(mocks.api.addPasteHistory).toHaveBeenCalledWith("from app", true);
+    });
+
+    it("クリックだけのときと、マウスを使わないアプリでは、読まない", async () => {
+      const { element } = await setup();
+      await mouse(element, 0);
+      mocks.terminal.modes.mouseTrackingMode = "none";
+      await mouse(element, 50);
+      expect(mocks.api.readClipboard).not.toHaveBeenCalled();
+    });
+
+    it("端末の側で選んだときは、クリップボードを読まない", async () => {
+      const { element } = await setup("vt200", "shift selection");
+      await mouse(element, 50);
+      expect(mocks.api.readClipboard).not.toHaveBeenCalled();
+    });
+
+    it("クリップボードを読めなくても、例外にしない", async () => {
+      const { element } = await setup();
+      mocks.api.readClipboard.mockRejectedValue(new Error("empty"));
+      await mouse(element, 50);
+      expect(mocks.api.addPasteHistory).not.toHaveBeenCalled();
+    });
+
+    it("履歴に残せなくても、例外にしない", async () => {
+      const { element } = await setup();
+      mocks.api.addPasteHistory.mockRejectedValue(new Error("full"));
+      await mouse(element, 50);
+      expect(mocks.api.addPasteHistory).toHaveBeenCalled();
     });
   });
 });
