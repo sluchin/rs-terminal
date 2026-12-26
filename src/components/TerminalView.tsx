@@ -31,7 +31,7 @@ import {
   writePty,
 } from "@/services/tauriApi";
 import "@xterm/xterm/css/xterm.css";
-import { t } from "@/i18n";
+import { t, translateMessage } from "@/i18n";
 
 /** これより大きく動かしたら, ドラッグとみなす (px). */
 const DRAG_DISTANCE = 4;
@@ -274,7 +274,7 @@ export default function TerminalView({
       .catch((e) => {
         log.error("start_pty failed", e);
         terminal.write(
-          `\r\n[${t("Could not start: {error}", { error: String(e) })}]\r\n`,
+          `\r\n[${t("Could not start: {error}", { error: translateMessage(String(e)) })}]\r\n`,
         );
       });
 

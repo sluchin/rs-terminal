@@ -52,6 +52,22 @@ describe("i18n", () => {
     );
   });
 
+  it("疑似端末の失敗の文を訳すこと", () => {
+    expect(
+      translateMessage(
+        "Could not start the program (/no/sh): No such file or directory (os error 2)",
+      ),
+    ).toBe(
+      "プログラムを起動できない (/no/sh): ファイルかディレクトリがありません (os error 2)",
+    );
+    expect(translateMessage("The shell git-bash was not found")).toBe(
+      "シェル git-bash が見つからない",
+    );
+    expect(
+      translateMessage("The shell ucrt64 was not found (found: msys2)"),
+    ).toBe("シェル ucrt64 が見つからない (見つかったもの: msys2)");
+  });
+
   it("バックエンドの言語を使うこと (取れなければ、そのまま)", async () => {
     vi.mocked(commands.uiLanguage).mockResolvedValueOnce("en");
     await initLanguage();

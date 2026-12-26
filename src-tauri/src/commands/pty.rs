@@ -121,7 +121,7 @@ pub fn start_pty<R: Runtime>(
 #[tauri::command]
 #[specta::specta]
 pub fn write_pty(state: State<'_, PtyState>, id: u32, data: String) -> Result<(), String> {
-    state.write(id, &data)
+    Ok(state.write(id, &data)?)
 }
 
 /// 疑似端末の大きさを変えます.
@@ -139,7 +139,7 @@ pub fn write_pty(state: State<'_, PtyState>, id: u32, data: String) -> Result<()
 #[tauri::command]
 #[specta::specta]
 pub fn resize_pty(state: State<'_, PtyState>, id: u32, rows: u16, cols: u16) -> Result<(), String> {
-    state.resize(id, rows, cols)
+    Ok(state.resize(id, rows, cols)?)
 }
 
 /// 疑似端末を終了します. 起動していなければ, 何もしません.

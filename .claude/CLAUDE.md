@@ -1,6 +1,6 @@
 # プロジェクト設定
 
-rsterminal は、Tauri v2 (バックエンド: Rust、フロントエンド: React 19 / TypeScript / Vite) で作るターミナル。疑似端末は `portable-pty`、画面の表示は xterm.js。
+rsterminal は、Tauri v2 (バックエンド: Rust、フロントエンド: React 19 / TypeScript / Vite) で作るターミナル。疑似端末は共通の crate `rs-pty`、画面の表示は xterm.js。
 
 ## コマンド
 

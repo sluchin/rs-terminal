@@ -5,7 +5,7 @@ Tauri v2 + Rust + React + TypeScript で構築する、クロスプラットフ�
 ## 技術構成
 
 - **GUI / OS Bridge**: Tauri v2
-- **Backend Logic**: Rust ([portable-pty](https://crates.io/crates/portable-pty) で疑似端末を扱う)
+- **Backend Logic**: Rust ([rs-pty](https://github.com/sluchin/rs-pty) で疑似端末を扱う)
 - **IPC の型**: tauri-specta (Rust のコマンドから TypeScript の型を作る)
 - **Frontend Framework**: React (TypeScript, Vite)
 - **端末の表示**: [xterm.js](https://xtermjs.org/)

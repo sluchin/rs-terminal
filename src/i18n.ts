@@ -53,6 +53,16 @@ const JA: Catalog = {
   "New tab with {shell}": "{shell} で新しいタブ",
   Log: "ログ",
   "Could not start: {error}": "起動に失敗しました: {error}",
+  "Could not open a pseudo terminal: {error}": "疑似端末を作れない: {error}",
+  "Could not start the program ({program}): {error}":
+    "プログラムを起動できない ({program}): {error}",
+  "Could not read the output: {error}": "出力を読めない: {error}",
+  "Could not write the input: {error}": "入力を書けない: {error}",
+  "Could not resize the terminal: {error}": "大きさを変えられない: {error}",
+  "The pseudo terminal is not running: {id}": "疑似端末が起動していない: {id}",
+  "The shell {name} was not found": "シェル {name} が見つからない",
+  "The shell {name} was not found (found: {found})":
+    "シェル {name} が見つからない (見つかったもの: {found})",
   "Could not load the config: {error}": "設定を読み込めない: {error}",
   "Could not record the log: {error}": "ログを記録できない: {error}",
   "{text}... ({count} characters omitted)": "{text}... ({count} 文字を省略)",
