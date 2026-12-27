@@ -131,3 +131,13 @@ fn test_plain_filter_removes_control_strings() {
     assert_eq!(filter.feed("~\x1b\\b\x1bXsos\x1b\\"), "b");
     assert_eq!(filter.feed("\x1b^pm\x1b\\\x1b_apc\x1b\\c"), "c");
 }
+
+#[test]
+fn test_plain_filter_is_interrupted_by_can_sub_and_a_new_escape() {
+    let mut filter = PlainFilter::default();
+    assert_eq!(filter.feed("\x1b_junk\x18a\x1b]t\x1ab"), "ab");
+    // ST でない ESC は, 次のシーケンスの始まり
+    assert_eq!(filter.feed("\x1b_bin\x1b[0mc"), "c");
+    // tmux の passthrough は, 中身を漏らさない
+    assert_eq!(filter.feed("\x1bPtmux;\x1b\x1b]0;title\x07\x1b\\d"), "d");
+}

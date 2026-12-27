@@ -185,15 +185,49 @@ describe("PasteHistoryDialog", () => {
     rerender(<PasteHistoryDialog entries={["new", "two", "one"]} {...props} />);
     expect(item("two")).toBe(two);
     expect(two).toHaveFocus();
-    // チェックボックスは、同じ行の項目とみなす
-    act(() => screen.getByRole("checkbox", { name: "one を選ぶ" }).focus());
+    // チェックボックスのフォーカスは、そのまま
+    const box = () => screen.getByRole("checkbox", { name: "one を選ぶ" });
+    act(() => box().focus());
+    rerender(<PasteHistoryDialog entries={["new", "one"]} {...props} />);
+    expect(box()).toHaveFocus();
+    // 要素が外れたら、同じ部品に戻す
+    act(() => box().blur());
+    rerender(<PasteHistoryDialog entries={["one", "new"]} {...props} />);
+    expect(box()).toHaveFocus();
+    act(() => item("new").focus());
+    act(() => item("new").blur());
     rerender(<PasteHistoryDialog entries={["new", "one"]} {...props} />);
     expect(item("new")).toHaveFocus();
+    // 無くなったら、先頭にする
+    rerender(<PasteHistoryDialog entries={["newer", "one"]} {...props} />);
+    expect(item("newer")).toHaveFocus();
     act(() => item("fixed").focus());
-    rerender(<PasteHistoryDialog entries={["newer", "new"]} {...props} />);
+    rerender(<PasteHistoryDialog entries={["new"]} {...props} />);
     expect(item("fixed")).toHaveFocus();
+    // 入力中は、フォーカスを奪わない
     act(() => screen.getByLabelText("追加する文字列").focus());
     rerender(<PasteHistoryDialog entries={["newest"]} {...props} />);
-    expect(item("newest")).toHaveFocus();
+    expect(screen.getByLabelText("追加する文字列")).toHaveFocus();
+  });
+});
+
+describe("PasteHistoryDialog の項目が無いとき", () => {
+  it("ダイアログにフォーカスする", () => {
+    render(
+      <PasteHistoryDialog
+        entries={[]}
+        defaults={[]}
+        recording
+        onSelect={vi.fn()}
+        onClear={vi.fn()}
+        onRemove={vi.fn()}
+        onClose={vi.fn()}
+        onRecord={vi.fn()}
+        onAdd={vi.fn()}
+        readClipboard={vi.fn()}
+        isPasteKey={() => false}
+      />,
+    );
+    expect(screen.getByRole("dialog")).toHaveFocus();
   });
 });

@@ -67,8 +67,17 @@ export default function HistoryApp({
   useEffect(() => {
     if (save === undefined) return;
     const onFocus = (): void => {
+      // 設定を先に読み直す (保存をやめていたら, バックエンドが以後は書かない).
       // 空や, 文字でないクリップボードは, 読めない
-      readClipboard()
+      loadConfig()
+        .then((next) => {
+          if (next.error !== null) return;
+          setLoaded((prev) =>
+            JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
+          );
+        })
+        .catch((e) => log.error("load_config failed", e))
+        .then(readClipboard)
         .then((text) => importPasteHistory(text, save))
         .catch((e) => log.debug("import clipboard failed", e))
         .then(reload);
@@ -88,9 +97,10 @@ export default function HistoryApp({
 
   const remove = useCallback(
     (texts: string[]): void => {
+      // 失敗しても消えていることがあるので, 読み直す
       removePasteHistory(texts, save as boolean)
-        .then(reload)
-        .catch((e) => log.error("remove_paste_history failed", e));
+        .catch((e) => log.error("remove_paste_history failed", e))
+        .then(reload);
     },
     [save, reload],
   );
@@ -102,10 +112,17 @@ export default function HistoryApp({
     // 止めている間にコピーしたもの (パスワードなど) は, 再開しても取り込まない
     const skip = next
       ? readClipboard()
+          // 読めないクリップボードは, 取り込まれることも無い
+          .catch((e) => {
+            log.debug("read clipboard failed", e);
+            return null;
+          })
+          // 除外できなければ, 再開しない
           .then((text) =>
-            skipPasteHistory(text, loaded.config.savePasteHistory),
+            text === null
+              ? undefined
+              : skipPasteHistory(text, loaded.config.savePasteHistory),
           )
-          .catch((e) => log.debug("skip clipboard failed", e))
       : Promise.resolve();
     skip
       .then(() => setPasteRecording(next))
@@ -147,8 +164,8 @@ export default function HistoryApp({
         }}
         onClear={() => {
           clearPasteHistory(loaded.config.savePasteHistory)
-            .then(reload)
-            .catch((e) => log.error("clear_paste_history failed", e));
+            .catch((e) => log.error("clear_paste_history failed", e))
+            .then(reload);
         }}
         onClose={close}
       />

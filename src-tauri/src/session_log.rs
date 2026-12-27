@@ -31,6 +31,18 @@ enum FilterState {
     Charset,
 }
 
+/// ESC の次の文字から, 状態を決めます.
+fn after_escape(c: char) -> FilterState {
+    match c {
+        '\x1b' => FilterState::Escape,
+        '[' => FilterState::Csi,
+        ']' => FilterState::Osc,
+        'P' | 'X' | '^' | '_' => FilterState::Control,
+        '(' | ')' | '*' | '+' | '#' | '%' => FilterState::Charset,
+        _ => FilterState::Text,
+    }
+}
+
 /// 出力から, 制御文字とエスケープシーケンスを取り除くもの. 出力が途中で切れても, 状態を持ち越す.
 pub struct PlainFilter {
     /// 今の状態.
@@ -58,6 +70,11 @@ impl PlainFilter {
     pub fn feed(&mut self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         for c in text.chars() {
+            // CAN と SUB は, どのシーケンスも中断する
+            if matches!(c, '\x18' | '\x1a') {
+                self.state = FilterState::Text;
+                continue;
+            }
             self.state = match self.state {
                 FilterState::Text => match c {
                     '\x1b' => FilterState::Escape,
@@ -71,13 +88,7 @@ impl PlainFilter {
                         FilterState::Text
                     }
                 },
-                FilterState::Escape => match c {
-                    '[' => FilterState::Csi,
-                    ']' => FilterState::Osc,
-                    'P' | 'X' | '^' | '_' => FilterState::Control,
-                    '(' | ')' | '*' | '+' | '#' | '%' => FilterState::Charset,
-                    _ => FilterState::Text,
-                },
+                FilterState::Escape => after_escape(c),
                 FilterState::Csi if ('@'..='~').contains(&c) => FilterState::Text,
                 FilterState::Csi => FilterState::Csi,
                 FilterState::Osc => match c {
@@ -87,7 +98,10 @@ impl PlainFilter {
                 },
                 FilterState::Control if c == '\x1b' => FilterState::OscEscape,
                 FilterState::Control => FilterState::Control,
-                FilterState::OscEscape | FilterState::Charset => FilterState::Text,
+                FilterState::OscEscape if c == '\\' => FilterState::Text,
+                // `ESC \` でなければ, ESC から新しいシーケンスが始まっている
+                FilterState::OscEscape => after_escape(c),
+                FilterState::Charset => FilterState::Text,
             };
         }
         out

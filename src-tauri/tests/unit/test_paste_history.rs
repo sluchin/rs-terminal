@@ -26,8 +26,16 @@ fn test_saved_file_is_readable_only_by_the_user() {
     use std::os::unix::fs::PermissionsExt;
     let (history, path, _dir) = history();
     history.add("secret", true).expect("add");
-    let mode = std::fs::metadata(path).expect("metadata").permissions();
-    assert_eq!(mode.mode() & 0o777, 0o600);
+    history.skip("password", true).expect("skip");
+    // 鍵と, ハッシュのファイルも同じ
+    for file in [
+        path.clone(),
+        path.with_extension("key"),
+        exclusion_file(&path),
+    ] {
+        let mode = std::fs::metadata(file).expect("metadata").permissions();
+        assert_eq!(mode.mode() & 0o777, 0o600);
+    }
 }
 
 #[test]
@@ -189,17 +197,18 @@ fn discards_every_file_but_the_recording_marker() {
     history.skip("b", true).unwrap();
     std::fs::write(backup(&path), "x").unwrap();
     history.set_recording(false).unwrap();
-    history.discard_files().unwrap();
+    history.set_saving(false).unwrap();
     for file in [
         path.clone(),
         backup(&path),
         exclusion_file(&path),
         seen_file(&path),
+        path.with_extension("key"),
     ] {
         assert!(!file.exists(), "{}", file.display());
     }
     assert!(!history.recording());
-    PasteHistory::new(None).discard_files().unwrap();
+    PasteHistory::new(None).set_saving(false).unwrap();
 }
 
 #[test]
@@ -229,4 +238,72 @@ fn imports_again_when_it_cannot_remember_the_clipboard() {
     history.add("b", true).unwrap();
     history.import("a", true).unwrap();
     assert_eq!(history.list(true), ["a", "b"]);
+}
+
+#[test]
+fn removes_even_when_the_exclusions_cannot_be_saved() {
+    let (history, path, _dir) = history();
+    history.add("a", true).unwrap();
+    history.add("secret", true).unwrap();
+    std::fs::create_dir(exclusion_file(&path)).unwrap();
+    assert!(history.remove(&["secret".to_string()], true).is_err());
+    assert_eq!(history.list(true), ["a"]);
+    assert!(history.clear(true).is_err());
+    assert!(!path.exists());
+}
+
+#[test]
+fn hashes_with_a_key_of_this_machine() {
+    let (first, path, _dir) = history();
+    let (second, other, _other_dir) = history();
+    first.skip("password", true).unwrap();
+    second.skip("password", true).unwrap();
+    let read = |path: &Path| std::fs::read_to_string(exclusion_file(path)).unwrap();
+    assert_ne!(read(&path), read(&other));
+
+    // 鍵が無くなったら, 前の鍵のハッシュは消して, 作り直す
+    std::fs::remove_file(path.with_extension("key")).unwrap();
+    first.import("x", true).unwrap();
+    assert!(!exclusion_file(&path).exists());
+
+    // 鍵を保存できないときは, 起動している間だけの鍵を使う
+    std::fs::remove_file(path.with_extension("key")).unwrap();
+    std::fs::create_dir(path.with_extension("key")).unwrap();
+    first.skip("y", true).unwrap();
+    first.import("y", true).unwrap();
+    assert!(!first.list(true).contains(&"y".to_string()));
+}
+
+#[test]
+fn does_not_write_while_the_setting_forbids_saving() {
+    let (history, path, _dir) = history();
+    history.add("saved", true).unwrap();
+    history.set_saving(false).unwrap();
+    // 古い設定のままのウィンドウが, 保存を頼んでも書かない
+    history.import("a", true).unwrap();
+    history.record("b", true).unwrap();
+    history.skip("c", true).unwrap();
+    assert_eq!(history.list(true), ["b", "a"]);
+    let files = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+    assert_eq!(files, 0);
+    history.set_saving(true).unwrap();
+    history.add("d", true).unwrap();
+    assert!(path.exists());
+}
+
+#[test]
+fn leaves_no_hash_while_not_recording() {
+    let (history, path, _dir) = history();
+    history.set_recording(false).unwrap();
+    history.import("password", true).unwrap();
+    assert!(!seen_file(&path).exists());
+}
+
+#[test]
+fn keeps_a_history_file_which_is_not_utf8() {
+    let (history, path, _dir) = history();
+    history.add("first", true).unwrap();
+    std::fs::write(&path, [0xff, 0xfe]).unwrap();
+    history.add("new", true).unwrap();
+    assert_eq!(std::fs::read(backup(&path)).unwrap(), [0xff, 0xfe]);
 }

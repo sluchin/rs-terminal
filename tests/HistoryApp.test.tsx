@@ -173,6 +173,36 @@ describe("HistoryApp", () => {
     expect(setPasteRecording).toHaveBeenLastCalledWith(true);
   });
 
+  it("戻るたびに設定を読み直してから、取り込む", async () => {
+    await show();
+    vi.mocked(loadConfig).mockResolvedValue({
+      ...loaded,
+      config: { ...loaded.config, savePasteHistory: false },
+    });
+    fireEvent.focus(window);
+    await act(async () => {});
+    expect(importPasteHistory).toHaveBeenLastCalledWith("now", false);
+    // 読めなかったときは、使っていた設定のまま
+    vi.mocked(loadConfig).mockResolvedValue({ ...loaded, error: "broken" });
+    fireEvent.focus(window);
+    await act(async () => {});
+    expect(importPasteHistory).toHaveBeenLastCalledWith("now", false);
+    // 読み込みに失敗しても、取り込みは続ける
+    vi.mocked(importPasteHistory).mockClear();
+    vi.mocked(loadConfig).mockRejectedValue(new Error("x"));
+    fireEvent.focus(window);
+    await act(async () => {});
+    expect(importPasteHistory).toHaveBeenCalledOnce();
+  });
+
+  it("除外できなければ、記録を再開しない", async () => {
+    vi.mocked(pasteRecording).mockResolvedValue(false);
+    vi.mocked(skipPasteHistory).mockRejectedValue(new Error("full"));
+    await show();
+    await record();
+    expect(setPasteRecording).not.toHaveBeenCalled();
+  });
+
   it("失敗しても、例外にしない", async () => {
     all.forEach((mock) => vi.mocked(mock).mockRejectedValue(new Error("no")));
     vi.mocked(loadPasteHistory).mockRejectedValue(new Error("no"));

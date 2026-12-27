@@ -21,10 +21,8 @@ use crate::paste_history::PasteHistory;
 pub fn load_config(path: State<'_, ConfigPath>, history: State<'_, PasteHistory>) -> ConfigResult {
     let result = load_from(path.0.as_deref());
     // 読めなかったときの既定値は, 保存する. 利用者が止めた保存を, 勝手に消さない.
-    if !result.config.save_paste_history {
-        if let Err(e) = history.discard_files() {
-            log::warn!("{e}");
-        }
+    if let Err(e) = history.set_saving(result.config.save_paste_history) {
+        log::warn!("{e}");
     }
     result
 }

@@ -65,18 +65,28 @@ export default function PasteHistoryDialog({
   // 消したあとなどに, 履歴に無い文字列のチェックは数えない.
   const selected = entries.filter((entry) => checked.has(entry));
 
-  // フォーカスしている項目の文字列. 項目のほかにフォーカスがあれば, undefined.
-  const focused = useRef<string>(undefined);
+  // 最後にフォーカスした項目. 項目のほかにフォーカスしたら, undefined.
+  const focused = useRef<{ text: string; checkbox: boolean }>(undefined);
 
   // 開いたら, いちばん新しい項目 (無ければ, ダイアログ) にフォーカスする.
-  // 履歴が変わっても, 選んでいた項目が残っていれば, そのままにする (Enter で, 別の項目を貼らないように).
+  // 履歴が変わっても, フォーカスは動かさない (Enter で, 別の項目を貼ったり消したりしないように).
   useEffect(() => {
     const dialog = dialogRef.current as HTMLDivElement;
-    const items = Array.from(
-      dialog.querySelectorAll<HTMLButtonElement>("li button"),
-    );
-    const same = items.find((item) => item.title === focused.current);
-    (same ?? items[0] ?? dialog).focus();
+    const active = document.activeElement;
+    if (active !== dialog && dialog.contains(active)) return;
+    // 要素が作り直されたり動いたりして外れたら, 同じ項目の同じ部品に戻す
+    const rows = Array.from(dialog.querySelectorAll("li"));
+    const last = focused.current;
+    const same =
+      last &&
+      rows
+        .find(
+          (row) =>
+            (row.querySelector("button") as HTMLButtonElement).title ===
+            last.text,
+        )
+        ?.querySelector<HTMLElement>(last.checkbox ? "input" : "button");
+    (same ?? rows[0]?.querySelector("button") ?? dialog).focus();
   }, [entries]);
 
   const toggle = (entry: string): void => {
@@ -169,8 +179,12 @@ export default function PasteHistoryDialog({
         className="about paste-history"
         onMouseDown={(event) => event.stopPropagation()}
         onFocus={(event) => {
-          focused.current = event.target.closest("li")
-            ? event.target.title || focused.current
+          const button = event.target.closest("li")?.querySelector("button");
+          focused.current = button
+            ? {
+                text: button.title,
+                checkbox: event.target instanceof HTMLInputElement,
+              }
             : undefined;
         }}
       >
