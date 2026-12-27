@@ -164,7 +164,7 @@ describe("PasteHistoryDialog", () => {
     expect(onRemove).toHaveBeenCalledOnce();
   });
 
-  it("履歴が変わっても、選んでいた項目のフォーカスを保つ。無くなったら先頭にする", () => {
+  it("履歴が変わったら、先頭を選んでいれば新しい先頭に、ほかは同じ項目にする", () => {
     const props = {
       defaults: ["fixed"],
       recording: true,
@@ -180,33 +180,43 @@ describe("PasteHistoryDialog", () => {
     const { rerender } = render(
       <PasteHistoryDialog entries={["one", "two"]} {...props} />,
     );
-    act(() => item("two").focus());
-    const two = item("two");
-    rerender(<PasteHistoryDialog entries={["new", "two", "one"]} {...props} />);
-    expect(item("two")).toBe(two);
-    expect(two).toHaveFocus();
-    // チェックボックスのフォーカスは、そのまま
-    const box = () => screen.getByRole("checkbox", { name: "one を選ぶ" });
-    act(() => box().focus());
-    rerender(<PasteHistoryDialog entries={["new", "one"]} {...props} />);
-    expect(box()).toHaveFocus();
-    // 要素が外れたら、同じ部品に戻す
-    act(() => box().blur());
-    rerender(<PasteHistoryDialog entries={["one", "new"]} {...props} />);
-    expect(box()).toHaveFocus();
-    act(() => item("new").focus());
-    act(() => item("new").blur());
-    rerender(<PasteHistoryDialog entries={["new", "one"]} {...props} />);
+    const update = (...entries: string[]) =>
+      rerender(<PasteHistoryDialog entries={entries} {...props} />);
+    const box = (name: string) =>
+      screen.getByRole("checkbox", { name: `${name} を選ぶ` });
+    // 先頭を選んでいれば、新しい先頭にする
+    update("new", "one", "two");
     expect(item("new")).toHaveFocus();
-    // 無くなったら、先頭にする
-    rerender(<PasteHistoryDialog entries={["newer", "one"]} {...props} />);
-    expect(item("newer")).toHaveFocus();
+    // 2 番目からは、同じ項目を追う
+    act(() => item("one").focus());
+    update("newer", "new", "one", "two");
+    expect(item("one")).toHaveFocus();
+    // 消えたら、同じ位置にする
+    update("newer", "new", "two");
+    expect(item("two")).toHaveFocus();
+    // 上が消えて先頭になったら、次からは新しい先頭にする
+    update("two");
+    update("three", "two");
+    expect(item("three")).toHaveFocus();
+    // チェックボックスは、そのまま
+    act(() => box("three").focus());
+    update("four", "three", "two");
+    expect(box("three")).toHaveFocus();
+    // 外れたら、同じ項目の同じ部品に戻す
+    act(() => box("three").blur());
+    update("three", "four", "two");
+    expect(box("three")).toHaveFocus();
+    // 定型文は、同じ定型文のままにする
     act(() => item("fixed").focus());
-    rerender(<PasteHistoryDialog entries={["new"]} {...props} />);
+    update("five", "three");
+    expect(item("fixed")).toHaveFocus();
+    // チェックボックスのあった位置に定型文が来たら、そのボタンにする
+    act(() => box("three").focus());
+    update("five");
     expect(item("fixed")).toHaveFocus();
     // 入力中は、フォーカスを奪わない
     act(() => screen.getByLabelText("追加する文字列").focus());
-    rerender(<PasteHistoryDialog entries={["newest"]} {...props} />);
+    update("newest");
     expect(screen.getByLabelText("追加する文字列")).toHaveFocus();
   });
 });

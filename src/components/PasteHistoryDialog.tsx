@@ -66,27 +66,38 @@ export default function PasteHistoryDialog({
   const selected = entries.filter((entry) => checked.has(entry));
 
   // 最後にフォーカスした項目. 項目のほかにフォーカスしたら, undefined.
-  const focused = useRef<{ text: string; checkbox: boolean }>(undefined);
+  // position は, 定型文も含めた, 上から数えた位置.
+  const focused = useRef<{
+    text: string;
+    position: number;
+    removable: boolean;
+    checkbox: boolean;
+  }>(undefined);
 
   // 開いたら, いちばん新しい項目 (無ければ, ダイアログ) にフォーカスする.
-  // 履歴が変わっても, フォーカスは動かさない (Enter で, 別の項目を貼ったり消したりしないように).
+  // 履歴が変わったら, rs-terminal-native と同じように選ぶ. 先頭を選んでいれば, 新しい先頭にする.
+  // 2 番目からは, 同じ項目を追い, 消えていれば, 同じ位置にする. 項目のほかにいるときは, 動かさない.
   useEffect(() => {
     const dialog = dialogRef.current as HTMLDivElement;
-    const active = document.activeElement;
-    if (active !== dialog && dialog.contains(active)) return;
-    // 要素が作り直されたり動いたりして外れたら, 同じ項目の同じ部品に戻す
     const rows = Array.from(dialog.querySelectorAll("li"));
+    const active = document.activeElement as Element;
     const last = focused.current;
-    const same =
-      last &&
-      rows
-        .find(
-          (row) =>
-            (row.querySelector("button") as HTMLButtonElement).title ===
-            last.text,
-        )
-        ?.querySelector<HTMLElement>(last.checkbox ? "input" : "button");
-    (same ?? rows[0]?.querySelector("button") ?? dialog).focus();
+    const newest = last !== undefined && !last.checkbox && last.position === 0;
+    if (!newest && active !== dialog && dialog.contains(active)) {
+      if (last) last.position = rows.indexOf(active.closest("li")!);
+      return;
+    }
+    let row: HTMLLIElement | undefined = rows[0];
+    if (last && !newest) {
+      row =
+        rows.find(
+          (item) =>
+            item.querySelector("button")!.title === last.text &&
+            (item.dataset.index !== undefined) === last.removable,
+        ) ?? rows[Math.min(last.position, rows.length - 1)];
+    }
+    const part = last?.checkbox ? row?.querySelector("input") : null;
+    (part ?? row?.querySelector("button") ?? dialog).focus();
   }, [entries]);
 
   const toggle = (entry: string): void => {
@@ -179,10 +190,14 @@ export default function PasteHistoryDialog({
         className="about paste-history"
         onMouseDown={(event) => event.stopPropagation()}
         onFocus={(event) => {
-          const button = event.target.closest("li")?.querySelector("button");
-          focused.current = button
+          const row = event.target.closest("li");
+          focused.current = row
             ? {
-                text: button.title,
+                text: row.querySelector("button")!.title,
+                position: Array.from(
+                  event.currentTarget.querySelectorAll("li"),
+                ).indexOf(row),
+                removable: row.dataset.index !== undefined,
                 checkbox: event.target instanceof HTMLInputElement,
               }
             : undefined;
