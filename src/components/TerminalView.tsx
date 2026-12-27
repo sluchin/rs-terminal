@@ -20,6 +20,7 @@ import { installImeWorkaround } from "@/imeWorkaround";
 import { PaneRegistryContext, type PaneHandle } from "@/paneRegistry";
 import type { Config } from "@/services/tauriApi";
 import {
+  importPasteHistory,
   recordPasteHistory,
   onPtyExit,
   onPtyOutput,
@@ -200,8 +201,11 @@ export default function TerminalView({
       if (moved < DRAG_DISTANCE && event.detail < 2) return;
       window.clearTimeout(reading);
       reading = window.setTimeout(() => {
+        // アプリがコピーしたとは限らないので, 削除した内容は戻さない取り込みにする
         readClipboard()
-          .then(remember)
+          .then((text) =>
+            importPasteHistory(text, configRef.current.savePasteHistory),
+          )
           .catch((e) => log.debug("read clipboard failed", e));
       }, APP_COPY_DELAY);
     };

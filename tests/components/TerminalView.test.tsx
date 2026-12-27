@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => {
       readClipboard: vi.fn(),
       writeClipboard: vi.fn(),
       recordPasteHistory: vi.fn(),
+      importPasteHistory: vi.fn(),
     },
   };
 });
@@ -171,6 +172,7 @@ describe("TerminalView", () => {
     });
     mocks.api.startPty.mockResolvedValue(undefined);
     mocks.api.recordPasteHistory.mockResolvedValue(undefined);
+    mocks.api.importPasteHistory.mockResolvedValue(undefined);
     mocks.openUrl.mockResolvedValue(undefined);
     mocks.webLinks.mockImplementation(function () {
       return {};
@@ -1136,13 +1138,13 @@ describe("TerminalView", () => {
     it("マウスを使うアプリでドラッグかダブルクリックをしたら、クリップボードを残す", async () => {
       const { element } = await setup();
       await mouse(element, 50);
-      expect(mocks.api.recordPasteHistory).toHaveBeenCalledWith(
+      expect(mocks.api.importPasteHistory).toHaveBeenCalledWith(
         "from app",
         true,
       );
-      mocks.api.recordPasteHistory.mockClear();
+      mocks.api.importPasteHistory.mockClear();
       await mouse(element, 0, 2);
-      expect(mocks.api.recordPasteHistory).toHaveBeenCalledWith(
+      expect(mocks.api.importPasteHistory).toHaveBeenCalledWith(
         "from app",
         true,
       );
@@ -1166,14 +1168,14 @@ describe("TerminalView", () => {
       const { element } = await setup();
       mocks.api.readClipboard.mockRejectedValue(new Error("empty"));
       await mouse(element, 50);
-      expect(mocks.api.recordPasteHistory).not.toHaveBeenCalled();
+      expect(mocks.api.importPasteHistory).not.toHaveBeenCalled();
     });
 
     it("履歴に残せなくても、例外にしない", async () => {
       const { element } = await setup();
-      mocks.api.recordPasteHistory.mockRejectedValue(new Error("full"));
+      mocks.api.importPasteHistory.mockRejectedValue(new Error("full"));
       await mouse(element, 50);
-      expect(mocks.api.recordPasteHistory).toHaveBeenCalled();
+      expect(mocks.api.importPasteHistory).toHaveBeenCalled();
     });
   });
 });

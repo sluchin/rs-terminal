@@ -144,3 +144,15 @@ fn does_not_import_removed_or_skipped_texts() {
     history.import("a", false).unwrap();
     assert!(history.list(false).is_empty());
 }
+
+#[test]
+fn does_not_reorder_by_importing_the_same_clipboard_again() {
+    let history = PasteHistory::new(None);
+    history.add("old", false).unwrap();
+    history.import("clip", false).unwrap();
+    // 履歴の古い項目を貼ると, 先頭に移る
+    history.record("old", false).unwrap();
+    // クリップボードが同じままなら, ウィンドウに戻っても, 順番は変わらない
+    history.import("clip", false).unwrap();
+    assert_eq!(history.list(false), ["old", "clip"]);
+}

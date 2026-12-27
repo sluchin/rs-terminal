@@ -26,6 +26,8 @@ pub struct PasteHistory {
     paused: AtomicBool,
     /// 消した文字列. クリップボードに残っていても, 自動では入れ直さない.
     removed: Mutex<HashSet<String>>,
+    /// 前に取り込もうとしたクリップボードの内容.
+    seen: Mutex<String>,
 }
 
 impl PasteHistory {
@@ -40,6 +42,7 @@ impl PasteHistory {
             memory: Mutex::new(Vec::new()),
             paused: AtomicBool::new(false),
             removed: Mutex::default(),
+            seen: Mutex::default(),
         }
     }
 
@@ -103,12 +106,16 @@ impl PasteHistory {
 
     /// ほかのアプリがクリップボードに入れた文字列を足します.
     /// 記録を止めているときと, 消した文字列 ([`Self::skip`] を含む) は, 足しません.
+    /// 前に取り込もうとした内容と同じなら, 何もしません (ウィンドウに戻るたびに, 順番が変わらないように).
     ///
     /// # Errors
     ///
     /// ファイルを書けないとき.
     pub fn import(&self, text: &str, save: bool) -> Result<(), String> {
-        if self.removed().contains(text) {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let unchanged = *seen == text;
+        text.clone_into(&mut seen);
+        if unchanged || self.removed().contains(text) {
             Ok(())
         } else {
             self.record(text, save)

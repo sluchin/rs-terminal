@@ -456,8 +456,10 @@ body,
   user-select: none;
 }
 
+/* タブが多いときは, タブを縮めて, ウィンドウのボタンを残す. */
 .app-frameless .tab {
   min-width: 0;
+  overflow: hidden;
 }
 
 /* タブが多くても, ウィンドウをつかめる幅を残す. */
