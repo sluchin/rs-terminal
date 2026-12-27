@@ -21,6 +21,9 @@ const COMMANDS: &[&str] = &[
     "add_paste_history",
     "clear_paste_history",
     "remove_paste_history",
+    "record_paste_history",
+    "paste_recording",
+    "set_paste_recording",
 ];
 
 fn main() {

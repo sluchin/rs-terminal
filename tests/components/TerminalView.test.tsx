@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => {
     onTitleChange: vi.fn(),
     focus: vi.fn(),
     getSelection: vi.fn(),
+    selectLines: vi.fn(),
+    hasSelection: vi.fn(),
+    reset: vi.fn(),
+    clearSelection: vi.fn(),
+    buffer: { active: { length: 0, getLine: vi.fn() } },
     modes: { mouseTrackingMode: "none" },
     paste: vi.fn(),
   };
@@ -42,7 +47,7 @@ const mocks = vi.hoisted(() => {
       onPtyExit: vi.fn(),
       readClipboard: vi.fn(),
       writeClipboard: vi.fn(),
-      addPasteHistory: vi.fn(),
+      recordPasteHistory: vi.fn(),
     },
   };
 });
@@ -164,7 +169,7 @@ describe("TerminalView", () => {
       return { dispose: mocks.titleDispose };
     });
     mocks.api.startPty.mockResolvedValue(undefined);
-    mocks.api.addPasteHistory.mockResolvedValue(undefined);
+    mocks.api.recordPasteHistory.mockResolvedValue(undefined);
     mocks.openUrl.mockResolvedValue(undefined);
     mocks.webLinks.mockImplementation(function () {
       return {};
@@ -954,6 +959,52 @@ describe("TerminalView", () => {
       await act(async () => {});
     };
 
+    it("全選択は、末尾の空の行を除いて選び、コピーする", async () => {
+      const registry: PaneRegistry = new Map();
+      mocks.terminal.getSelection.mockReturnValue("abc");
+      mocks.api.writeClipboard.mockResolvedValue(undefined);
+      const lines = ["abc", "", "  "];
+      mocks.terminal.buffer.active = {
+        length: lines.length,
+        getLine: vi.fn((i: number) => ({
+          translateToString: () => lines[i],
+        })),
+      };
+      const view = (copyOnSelect: boolean) =>
+        wrap(
+          <PaneRegistryContext.Provider value={registry}>
+            <TerminalView
+              id={3}
+              active={false}
+              onExit={onExit}
+              onTitle={onTitle}
+            />
+          </PaneRegistryContext.Provider>,
+          { ...config, copyOnSelect },
+        );
+      const { rerender } = render(view(true));
+      await act(async () => {});
+      registry.get(3)?.selectAll();
+      await act(async () => {});
+      expect(mocks.terminal.selectLines).toHaveBeenLastCalledWith(0, 0);
+      expect(mocks.api.writeClipboard).toHaveBeenCalledWith("abc");
+
+      // コピーに失敗しても, 例外にしない
+      mocks.api.writeClipboard.mockRejectedValue(new Error("busy"));
+      registry.get(3)?.selectAll();
+      await act(async () => {});
+
+      mocks.api.writeClipboard.mockClear();
+      rerender(view(false));
+      await act(async () => {});
+      registry.get(3)?.selectAll();
+      expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
+
+      mocks.terminal.buffer.active = { length: 1, getLine: vi.fn() };
+      registry.get(3)?.selectAll();
+      expect(mocks.terminal.clearSelection).toHaveBeenCalled();
+    });
+
     it("選んでボタンを放すと、コピーする", async () => {
       await drag(await setup());
       expect(mocks.api.writeClipboard).toHaveBeenCalledWith("abc");
@@ -1008,8 +1059,7 @@ describe("TerminalView", () => {
   });
 
   describe("履歴", () => {
-    const setup = async (mode = "vt200", selection = "") => {
-      mocks.terminal.modes.mouseTrackingMode = mode;
+    const setup = async (selection = "") => {
       mocks.terminal.getSelection.mockReturnValue(selection);
       mocks.api.readClipboard.mockResolvedValue("from app");
       mocks.api.writeClipboard.mockResolvedValue(undefined);
@@ -1033,21 +1083,11 @@ describe("TerminalView", () => {
       return { handle: registry.get(3)!, element, view };
     };
 
-    /** 押して, `to` まで動かして放し, アプリがコピーする時間を進める. */
-    const mouse = async (element: Element, to: number, detail = 1) => {
-      vi.useFakeTimers();
-      fireEvent.mouseDown(element, { button: 0, clientX: 0 });
-      fireEvent.mouseUp(element, { button: 0, clientX: to, detail });
-      await act(async () => vi.advanceTimersByTimeAsync(300));
-      vi.useRealTimers();
-    };
-
-    it("コピーした文字列と、貼り付けた文字列を残す", async () => {
-      const { handle } = await setup("none", "copied");
+    it("貼り付けた文字列だけを残す。コピーは残さない", async () => {
+      const { handle } = await setup("copied");
       await act(async () => handle.copy());
       await act(async () => handle.paste());
-      expect(mocks.api.addPasteHistory.mock.calls).toEqual([
-        ["copied", true],
+      expect(mocks.api.recordPasteHistory.mock.calls).toEqual([
         ["from app", true],
       ]);
     });
@@ -1060,41 +1100,25 @@ describe("TerminalView", () => {
       expect(mocks.terminal.focus).toHaveBeenCalledTimes(2);
     });
 
-    it("マウスを使うアプリでドラッグかダブルクリックをしたら、クリップボードを残す", async () => {
-      const { element } = await setup();
-      await mouse(element, 50);
-      expect(mocks.api.addPasteHistory).toHaveBeenCalledWith("from app", true);
-      mocks.api.addPasteHistory.mockClear();
-      await mouse(element, 0, 2);
-      expect(mocks.api.addPasteHistory).toHaveBeenCalledWith("from app", true);
+    it("履歴に残せなくても、貼り付ける", async () => {
+      const { handle } = await setup();
+      mocks.api.recordPasteHistory.mockRejectedValue(new Error("full"));
+      await act(async () => handle.paste());
+      expect(mocks.terminal.paste).toHaveBeenCalledWith("from app");
     });
 
-    it("クリックだけのときと、マウスを使わないアプリでは、読まない", async () => {
-      const { element } = await setup();
-      await mouse(element, 0);
-      mocks.terminal.modes.mouseTrackingMode = "none";
-      await mouse(element, 50);
-      expect(mocks.api.readClipboard).not.toHaveBeenCalled();
-    });
-
-    it("端末の側で選んだときは、クリップボードを読まない", async () => {
-      const { element } = await setup("vt200", "shift selection");
-      await mouse(element, 50);
-      expect(mocks.api.readClipboard).not.toHaveBeenCalled();
-    });
-
-    it("クリップボードを読めなくても、例外にしない", async () => {
-      const { element } = await setup();
-      mocks.api.readClipboard.mockRejectedValue(new Error("empty"));
-      await mouse(element, 50);
-      expect(mocks.api.addPasteHistory).not.toHaveBeenCalled();
-    });
-
-    it("履歴に残せなくても、例外にしない", async () => {
-      const { element } = await setup();
-      mocks.api.addPasteHistory.mockRejectedValue(new Error("full"));
-      await mouse(element, 50);
-      expect(mocks.api.addPasteHistory).toHaveBeenCalled();
+    it("選択の有無、解除、リセットは、端末に任せる", async () => {
+      const { handle } = await setup();
+      mocks.terminal.hasSelection.mockReturnValue(true);
+      expect(handle.hasSelection()).toBe(true);
+      handle.clearSelection();
+      expect(mocks.terminal.clearSelection).toHaveBeenCalled();
+      handle.reset();
+      expect(mocks.terminal.write).toHaveBeenCalledWith(
+        expect.stringContaining("\x1b[?1000l"),
+      );
+      handle.resetAndClear();
+      expect(mocks.terminal.reset).toHaveBeenCalled();
     });
   });
 });

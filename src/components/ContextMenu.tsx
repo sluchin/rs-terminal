@@ -4,6 +4,8 @@ import { useEffect, useRef, type ReactElement, type RefObject } from "react";
 export interface ContextMenuItem {
   /** 表示する文字列. */
   label: string;
+  /** 右に出すキー. */
+  shortcut?: string;
   /** true なら選べない. */
   disabled?: boolean;
   /** 選んだときの処理. */
@@ -81,6 +83,11 @@ export default function ContextMenu({
           }}
         >
           {item.label}
+          {item.shortcut && (
+            <span className="context-menu-shortcut" aria-hidden="true">
+              {item.shortcut}
+            </span>
+          )}
         </button>
       ))}
     </div>

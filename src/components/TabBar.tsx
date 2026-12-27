@@ -68,10 +68,26 @@ export function tabLabel(item: TabItem): string {
   return item.name ?? (title === "" ? t("Terminal") : title);
 }
 
+/** タブのメニューで選ぶ, 画面への操作. */
+export type PaneAction =
+  | "find"
+  | "copy"
+  | "paste"
+  | "selectAll"
+  | "clearSelection"
+  | "reset"
+  | "resetAndClear";
+
 /** {@link TabBar} の引数. */
 export interface TabBarProps {
   /** タブを, 並べた順に. */
   tabs: TabItem[];
+  /** タブの右クリックで, 画面への操作を選んだときに呼ぶ. */
+  onPaneAction: (tabId: number, action: PaneAction) => void;
+  /** タブの画面の文字を選んでいるかを返す (「コピー」と「選択解除」を選べるか). */
+  hasSelection: (tabId: number) => boolean;
+  /** メニューの右に出すキー. */
+  shortcuts: Partial<Record<PaneAction, string>>;
   /** 選んでいるタブの ID. */
   activeId: number;
   /** タブを選んだときに呼ぶ. */
@@ -80,8 +96,6 @@ export interface TabBarProps {
   onClose: (id: number) => void;
   /** 右クリックのメニューで, タブの名前を変えたときに, タブの ID と新しい名前で呼ぶ. 空なら, 手で付けた名前を外す. */
   onRename: (id: number, name: string) => void;
-  /** 右クリックのメニューで, このタブより右のタブを全て閉じるときに, このタブの ID で呼ぶ. */
-  onCloseRight: (id: number) => void;
   /** 右クリックのメニューで, このタブ以外のタブを全て閉じるときに, このタブの ID で呼ぶ. */
   onCloseOthers: (id: number) => void;
   /** 新しいタブを作るときに呼ぶ. */
@@ -109,9 +123,11 @@ export default function TabBar({
   tabs: items,
   activeId,
   onSelect,
+  onPaneAction,
+  hasSelection,
+  shortcuts,
   onClose,
   onRename,
-  onCloseRight,
   onCloseOthers,
   onNew,
   onNewWithShell,
@@ -144,7 +160,7 @@ export default function TabBar({
   /**
    * 右クリックで, メニューを出す.
    *
-   * タブでは,「タブを閉じる」「右のタブを閉じる」「他のタブを閉じる」と, シェルを選ぶ項目を出す.「+」ボタンでは, シェルを選ぶ項目だけを出す
+   * タブでは, 画面への操作 ({@link PaneAction}), タイトルの設定, タブを閉じる項目, シェルを選ぶ項目を出す.「+」ボタンでは, シェルを選ぶ項目だけを出す
    * (選べるシェルが無ければ, OS 標準のメニューのままにする).
    *
    * @param event - 右クリックのイベント.
@@ -157,15 +173,33 @@ export default function TabBar({
   };
 
   /**
-   * タブのメニューに出す, タブを閉じる項目を作る. 閉じるタブが無い項目は, 選べなくする.
+   * タブのメニューに出す項目を作る. 選べない項目は, 押せなくする.
    *
    * @param tabId - 右クリックしたタブの ID. 「+」ボタンなら null.
    * @returns 項目. 「+」ボタンなら, 空.
    */
-  const closeItems = (tabId: number | null): ContextMenuItem[] => {
+  const tabItems = (tabId: number | null): ContextMenuItem[] => {
     if (tabId === null) return [];
     const index = tabIds.indexOf(tabId);
+    const selected = hasSelection(tabId);
+    const pane = (
+      label: string,
+      action: PaneAction,
+      disabled = false,
+    ): ContextMenuItem => ({
+      label,
+      disabled,
+      shortcut: shortcuts[action],
+      onSelect: () => onPaneAction(tabId, action),
+    });
     return [
+      pane(t("Search"), "find"),
+      pane(t("Copy"), "copy", !selected),
+      pane(t("Paste"), "paste"),
+      pane(t("Select all"), "selectAll"),
+      pane(t("Clear selection"), "clearSelection", !selected),
+      pane(t("Reset"), "reset"),
+      pane(t("Reset and clear"), "resetAndClear"),
       {
         label: t("Set title"),
         onSelect: () =>
@@ -174,17 +208,12 @@ export default function TabBar({
             value: tabLabel(items[index]),
           }),
       },
-      { label: t("Close tab"), onSelect: () => onClose(tabId) },
-      {
-        label: t("Close tabs to the right"),
-        disabled: index === tabIds.length - 1,
-        onSelect: () => onCloseRight(tabId),
-      },
       {
         label: t("Close other tabs"),
         disabled: tabIds.length === 1,
         onSelect: () => onCloseOthers(tabId),
       },
+      { label: t("Close tab"), onSelect: () => onClose(tabId) },
     ];
   };
 
@@ -308,7 +337,7 @@ export default function TabBar({
           x={menu.x}
           y={menu.y}
           items={[
-            ...closeItems(menu.tabId),
+            ...tabItems(menu.tabId),
             ...shells.map((shell) => ({
               label: t("New tab with {shell}", { shell: shell.label }),
               onSelect: () => onNewWithShell(shell.value),

@@ -13,7 +13,7 @@ pub mod locale;
 pub mod logging;
 /// ネイティブのメニューバーを作るモジュール (macOS のみ).
 pub mod menu;
-/// コピーと貼り付けの履歴を保存するモジュール.
+/// 貼り付けの履歴を保存するモジュール.
 pub mod paste_history;
 /// 端末の出力をファイルへ記録するモジュール (ログの記録).
 pub mod session_log;
@@ -47,6 +47,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::paste_history::add_paste_history,
             commands::paste_history::clear_paste_history,
             commands::paste_history::remove_paste_history,
+            commands::paste_history::record_paste_history,
+            commands::paste_history::paste_recording,
+            commands::paste_history::set_paste_recording,
             locale::ui_language,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,

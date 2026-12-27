@@ -14,6 +14,10 @@ export interface PasteHistoryDialogProps {
   entries: readonly string[];
   /** いつも出す定型の文字列 (設定の `pasteHistoryDefaults`). */
   defaults: readonly string[];
+  /** 貼り付けを記録するかどうか. */
+  recording: boolean;
+  /** 記録するかどうかを変えるときに呼ぶ. */
+  onRecord: (recording: boolean) => void;
   /** 入力欄の文字列を, 履歴に足すときに呼ぶ. */
   onAdd: (text: string) => void;
   /** 入力欄へ貼る文字列を読む. */
@@ -31,7 +35,7 @@ export interface PasteHistoryDialogProps {
 }
 
 /**
- * コピーと貼り付けの履歴から, 貼り付ける文字列を選ぶダイアログ.
+ * 貼り付けの履歴から, 貼り付ける文字列を選ぶダイアログ.
  *
  * ほかのアプリでコピーした文字列は, 入力欄に貼って「追加」で足せる (`Ctrl+Enter` でも足せる).
  * 入力欄へは, 右クリックか, 貼り付けに割り当てたキーで貼れる.
@@ -45,6 +49,8 @@ export interface PasteHistoryDialogProps {
 export default function PasteHistoryDialog({
   entries,
   defaults,
+  recording,
+  onRecord,
   onAdd,
   readClipboard,
   isPasteKey,
@@ -152,6 +158,14 @@ export default function PasteHistoryDialog({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2>{t("Paste history")}</h2>
+        <label className="paste-history-record">
+          <input
+            type="checkbox"
+            checked={recording}
+            onChange={(event) => onRecord(event.target.checked)}
+          />
+          {t("Record pastes")}
+        </label>
         <div className="paste-history-list">
           {entries.length === 0 ? (
             <p>{t("No history")}</p>

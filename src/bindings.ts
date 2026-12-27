@@ -176,6 +176,45 @@ export const commands = {
 	 */
 	removePasteHistory: (texts: string[], save: boolean) => __TAURI_INVOKE<null>("remove_paste_history", { texts, save }),
 	/**
+	 *  記録する設定のときだけ, 貼り付けた文字列を履歴に入れます.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 *  * `text` - 入れる文字列.
+	 *  * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+	 * 
+	 *  # Returns
+	 * 
+	 *  保存に失敗したら, その理由.
+	 */
+	recordPasteHistory: (text: string, save: boolean) => __TAURI_INVOKE<null>("record_paste_history", { text, save }),
+	/**
+	 *  貼り付けを記録するかどうかを返します.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 * 
+	 *  # Returns
+	 * 
+	 *  記録するなら `true`.
+	 */
+	pasteRecording: () => __TAURI_INVOKE<boolean>("paste_recording"),
+	/**
+	 *  貼り付けを記録するかどうかを変えます.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `history` - 履歴の状態.
+	 *  * `recording` - 記録するかどうか.
+	 * 
+	 *  # Returns
+	 * 
+	 *  保存に失敗したら, その理由.
+	 */
+	setPasteRecording: (recording: boolean) => __TAURI_INVOKE<null>("set_paste_recording", { recording }),
+	/**
 	 *  画面の言語を返すコマンド. フロントエンドは、これで、表示する言語を決めます.
 	 * 
 	 *  # Returns
@@ -268,7 +307,7 @@ export type Config_Deserialize = {
 	copyOnSelect?: boolean,
 	/**  端末の右クリックで貼り付けるか. false なら, 右ボタンはアプリ (マウスを使うもの) に渡す. */
 	rightClickPaste?: boolean,
-	/**  コピーと貼り付けの履歴を, ファイルに保存するか. */
+	/**  貼り付けの履歴を, ファイルに保存するか. */
 	savePasteHistory?: boolean,
 	/**  貼り付けの履歴のダイアログに, いつも出す定型の文字列. */
 	pasteHistoryDefaults?: string[],
@@ -308,7 +347,7 @@ export type Config_Serialize = {
 	copyOnSelect: boolean,
 	/**  端末の右クリックで貼り付けるか. false なら, 右ボタンはアプリ (マウスを使うもの) に渡す. */
 	rightClickPaste: boolean,
-	/**  コピーと貼り付けの履歴を, ファイルに保存するか. */
+	/**  貼り付けの履歴を, ファイルに保存するか. */
 	savePasteHistory: boolean,
 	/**  貼り付けの履歴のダイアログに, いつも出す定型の文字列. */
 	pasteHistoryDefaults: string[],

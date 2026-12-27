@@ -11,12 +11,18 @@ const setup = (
     onClear: vi.fn(),
     onRemove: vi.fn(),
     onClose: vi.fn(),
+    onRecord: vi.fn(),
     onAdd: vi.fn(),
     readClipboard: vi.fn().mockResolvedValue("clip"),
     isPasteKey: vi.fn((event: { key: string }) => event.key === "F2"),
   };
   render(
-    <PasteHistoryDialog entries={entries} defaults={defaults} {...handlers} />,
+    <PasteHistoryDialog
+      entries={entries}
+      defaults={defaults}
+      recording
+      {...handlers}
+    />,
   );
   return handlers;
 };
@@ -57,6 +63,14 @@ describe("PasteHistoryDialog", () => {
     fireEvent.click(item("閉じる"));
     fireEvent.mouseDown(screen.getByRole("dialog").parentElement as Element);
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("記録するかどうかを切り替える", () => {
+    const { onRecord } = setup();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "貼り付けを記録する" }),
+    );
+    expect(onRecord).toHaveBeenCalledWith(false);
   });
 
   it("全履歴を消去できる", () => {
@@ -122,7 +136,8 @@ describe("PasteHistoryDialog", () => {
 
   it("チェックを付けた項目だけを削除する。定型文には付けない", () => {
     const { onRemove, onSelect } = setup(["one", "two", "three"], ["fixed"]);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    // 項目の 3 つと、記録するかどうかの 1 つ
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     expect(item("選択を削除")).toBeDisabled();
     fireEvent.click(box("one"));
     fireEvent.click(box("two"));

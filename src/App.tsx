@@ -3,7 +3,6 @@ import {
   useEffect,
   useMemo,
   useReducer,
-  useRef,
   useState,
   type ReactElement,
 } from "react";
@@ -16,7 +15,12 @@ import UpdateNotice from "@/components/UpdateNotice";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
 import { defaultLogName } from "@/logFile";
-import { buildKeymap, isPaneCommand, shortcutAction } from "@/keymap";
+import {
+  buildKeymap,
+  isPaneCommand,
+  shortcutAction,
+  shortcutLabel,
+} from "@/keymap";
 import { PaneRegistryContext, type PaneRegistry } from "@/paneRegistry";
 import {
   createLayoutState,
@@ -36,6 +40,8 @@ import {
   loadPasteHistory,
   newWindow,
   onAboutRequested,
+  pasteRecording,
+  setPasteRecording,
   quitApp,
   readClipboard,
   removePasteHistory,
@@ -86,11 +92,11 @@ export default function App(): ReactElement | null {
   // 貼り付けの履歴のダイアログに出す文字列. null なら, ダイアログを出さない.
   const [history, setHistory] = useState<readonly string[] | null>(null);
 
-  const savePasteHistory = loaded?.config.savePasteHistory ?? true;
-  // ダイアログで消した文字列. クリップボードに残っていても, 開くときに自動では入れ直さない.
-  const removed = useRef(new Set<string>());
+  // 貼り付けを記録するかどうか (履歴のダイアログのチェック).
+  const [recording, setRecording] = useState(true);
 
-  // 文字列を足してから (null なら足さない), 履歴を読んで, ダイアログに出す.
+  const savePasteHistory = loaded?.config.savePasteHistory ?? true;
+  // 履歴を読んで, 文字列があれば足してから, ダイアログに出す.
   const refreshHistory = useCallback(
     async (text: string | null): Promise<void> => {
       if (text !== null) {
@@ -105,20 +111,20 @@ export default function App(): ReactElement | null {
     [savePasteHistory],
   );
 
-  // いまのクリップボードの中身も履歴に入れて, ダイアログを出す.
+  // 記録するかどうかを読んで, ダイアログを出す.
   const showHistory = useCallback((): void => {
-    readClipboard()
-      // 空や, 文字でないクリップボードは, 読めない
-      .catch((e) => {
-        log.debug("read clipboard failed", e);
-        return null;
-      })
-      .then((text) =>
-        refreshHistory(
-          text !== null && removed.current.has(text) ? null : text,
-        ),
-      );
+    pasteRecording()
+      .then(setRecording)
+      .catch((e) => log.error("paste_recording failed", e))
+      .then(() => refreshHistory(null));
   }, [refreshHistory]);
+
+  // 記録するかどうかを変える.
+  const changeRecording = (next: boolean): void => {
+    setPasteRecording(next)
+      .then(() => setRecording(next))
+      .catch((e) => log.error("set_paste_recording failed", e));
+  };
 
   // 名前とバージョンを読んで, 「〜について」のダイアログを出す.
   const showAbout = useCallback((): void => {
@@ -219,6 +225,10 @@ export default function App(): ReactElement | null {
   const activePaneId = (): number =>
     (state.tabs.find((t) => t.id === state.activeTabId) as Tab).activePane;
 
+  /** タブの選んでいる画面の ID. */
+  const paneOf = (tabId: number): number =>
+    (state.tabs.find((t) => t.id === tabId) as Tab).activePane;
+
   /** 履歴のダイアログを閉じて, 端末に戻る. */
   const closeHistory = (): void => {
     setHistory(null);
@@ -305,12 +315,24 @@ export default function App(): ReactElement | null {
             }))}
             activeId={state.activeTabId}
             onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
+            onPaneAction={(tabId, action) => {
+              dispatch({ type: "selectTab", tabId });
+              const handle = registry.get(paneOf(tabId));
+              void handle?.[action]();
+              // 検索は, 入力欄にフォーカスを移す
+              if (action !== "find") handle?.focus();
+            }}
+            hasSelection={(tabId) =>
+              registry.get(paneOf(tabId))?.hasSelection() ?? false
+            }
+            shortcuts={{
+              find: shortcutLabel(loaded.config.keybindings.find),
+              copy: shortcutLabel(loaded.config.keybindings.copy),
+              paste: shortcutLabel(loaded.config.keybindings.paste),
+            }}
             onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
             onRename={(tabId, name) =>
               dispatch({ type: "renameTab", tabId, name })
-            }
-            onCloseRight={(tabId) =>
-              dispatch({ type: "closeRightTabs", tabId })
             }
             onCloseOthers={(tabId) =>
               dispatch({ type: "closeOtherTabs", tabId })
@@ -366,10 +388,11 @@ export default function App(): ReactElement | null {
             <PasteHistoryDialog
               entries={history}
               defaults={loaded.config.pasteHistoryDefaults}
+              recording={recording}
+              onRecord={changeRecording}
               onAdd={(text) => void refreshHistory(text)}
               readClipboard={readClipboard}
               onRemove={(texts) => {
-                texts.forEach((text) => removed.current.add(text));
                 removePasteHistory(texts, savePasteHistory)
                   .then(() => refreshHistory(null))
                   .catch((e) => log.error("remove_paste_history failed", e));
@@ -382,7 +405,6 @@ export default function App(): ReactElement | null {
                 registry.get(activePaneId())?.pasteText(text);
               }}
               onClear={() => {
-                history.forEach((text) => removed.current.add(text));
                 clearPasteHistory()
                   .then(() => setHistory([]))
                   .catch((e) => log.error("clear_paste_history failed", e));

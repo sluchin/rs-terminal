@@ -8,6 +8,16 @@ export interface PaneHandle {
   copy: () => Promise<void>;
   /** クリップボードの文字列を貼り付ける. */
   paste: () => Promise<void>;
+  /** 文字を選んでいるかを返す. */
+  hasSelection: () => boolean;
+  /** 選択を解除する. */
+  clearSelection: () => void;
+  /** 画面の文字を残して, プログラムが変えた状態を元に戻す. */
+  reset: () => void;
+  /** 状態を元に戻して, 画面とスクロールバックを消す. */
+  resetAndClear: () => void;
+  /** スクロールバックを含む全ての文字を選ぶ. 選んだらコピーする設定なら, コピーする. */
+  selectAll: () => void;
   /** 渡した文字列を貼り付けて, 端末にフォーカスを移す. */
   pasteText: (text: string) => void;
   /** 端末にフォーカスを移す. */

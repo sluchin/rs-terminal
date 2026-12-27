@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildKeymap,
   isPaneCommand,
   parseChord,
   shortcutAction,
+  shortcutLabel,
 } from "@/keymap";
 import type { Keybindings } from "@/services/tauriApi";
 
@@ -233,5 +234,16 @@ describe("isPaneCommand", () => {
     expect(isPaneCommand({ type: "paste" })).toBe(true);
     expect(isPaneCommand({ type: "newTab" })).toBe(false);
     expect(isPaneCommand({ type: "split", direction: "row" })).toBe(false);
+  });
+});
+
+describe("shortcutLabel", () => {
+  it("Mod は、OS の修飾キーの名前にする", () => {
+    expect(shortcutLabel("Mod+Shift+C")).toBe("Ctrl+Shift+C");
+    const agent = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Macintosh");
+    expect(shortcutLabel("Mod+Shift+C")).toBe("Cmd+Shift+C");
+    agent.mockRestore();
   });
 });

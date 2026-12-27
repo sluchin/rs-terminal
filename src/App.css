@@ -253,6 +253,12 @@ body,
   cursor: pointer;
 }
 
+.context-menu-shortcut {
+  float: right;
+  margin-left: 24px;
+  opacity: 0.6;
+}
+
 .context-menu button:hover:not(:disabled) {
   background: #3b6ea8;
 }
@@ -343,6 +349,13 @@ body,
   margin: 8px 0 4px;
   color: #9aa0ad;
   font-size: 1em;
+}
+
+.paste-history-record {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .paste-history-add {

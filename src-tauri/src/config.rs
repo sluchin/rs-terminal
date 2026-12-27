@@ -97,7 +97,7 @@ pub struct Config {
     pub copy_on_select: bool,
     /// 端末の右クリックで貼り付けるか. false なら, 右ボタンはアプリ (マウスを使うもの) に渡す.
     pub right_click_paste: bool,
-    /// コピーと貼り付けの履歴を, ファイルに保存するか.
+    /// 貼り付けの履歴を, ファイルに保存するか.
     pub save_paste_history: bool,
     /// 貼り付けの履歴のダイアログに, いつも出す定型の文字列.
     pub paste_history_defaults: Vec<String>,

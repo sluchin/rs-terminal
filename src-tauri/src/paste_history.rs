@@ -1,4 +1,4 @@
-//! コピーと貼り付けの履歴.
+//! 貼り付けの履歴.
 //!
 //! 保存先は, 設定ディレクトリの `rsterminal/paste_history.json` (文字列の配列. 新しい順) です.
 //! パスワードなども残りうるので, 利用者だけが読める権限 (Unix) で書きます.
@@ -7,6 +7,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// 残す件数.
@@ -20,6 +21,8 @@ pub struct PasteHistory {
     path: Option<PathBuf>,
     /// 保存しないときの履歴. 保存するときは, 使わない.
     memory: Mutex<Vec<String>>,
+    /// ファイルが無いときの, 記録を止めているかどうか.
+    paused: AtomicBool,
 }
 
 impl PasteHistory {
@@ -32,6 +35,7 @@ impl PasteHistory {
         Self {
             path,
             memory: Mutex::new(Vec::new()),
+            paused: AtomicBool::new(false),
         }
     }
 
@@ -56,6 +60,41 @@ impl PasteHistory {
     pub fn list(&self, save: bool) -> Vec<String> {
         let memory = self.lock();
         self.current(&memory, save)
+    }
+
+    /// 貼り付けを記録するかどうかを返します.
+    pub fn recording(&self) -> bool {
+        match &self.path {
+            Some(path) => !marker(path).exists(),
+            None => !self.paused.load(Ordering::Relaxed),
+        }
+    }
+
+    /// 貼り付けを記録するかどうかを変えます. 次の起動でも, 同じです.
+    ///
+    /// # Errors
+    ///
+    /// 目印のファイルを, 作れないか消せないとき.
+    pub fn set_recording(&self, recording: bool) -> Result<(), String> {
+        self.paused.store(!recording, Ordering::Relaxed);
+        match &self.path {
+            Some(path) if recording => remove(&marker(path)),
+            Some(path) => write(&marker(path), &[]),
+            None => Ok(()),
+        }
+    }
+
+    /// 記録する設定のときだけ, 貼り付けた文字列を足します.
+    ///
+    /// # Errors
+    ///
+    /// ファイルを書けないとき.
+    pub fn record(&self, text: &str, save: bool) -> Result<(), String> {
+        if self.recording() {
+            self.add(text, save)
+        } else {
+            Ok(())
+        }
     }
 
     /// 文字列を, 履歴の先頭に入れます. 同じ文字列があれば, 先頭へ移します.
@@ -136,6 +175,11 @@ impl PasteHistory {
             _ => memory.to_vec(),
         }
     }
+}
+
+/// 記録を止めている目印のファイル.
+fn marker(path: &Path) -> PathBuf {
+    path.with_extension("off")
 }
 
 /// ファイルから読みます. 無い, 読めない, 書式が正しくないときは, 空にします.

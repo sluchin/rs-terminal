@@ -78,7 +78,7 @@ export default function AppMenu({
             { label: t("New window"), onSelect: onNewWindow },
             { label: t("Paste history"), onSelect: onHistory },
             {
-              label: logging ? t("Stop logging") : t("Start logging..."),
+              label: logging ? t("Stop logging") : t("Start logging"),
               onSelect: onToggleLog,
             },
             { label: t("About {name}", { name: APP_NAME }), onSelect: onAbout },

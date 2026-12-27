@@ -244,3 +244,14 @@ export function shortcutAction(
     keymap.entries.find((entry) => matches(event, entry.chord))?.action ?? null
   );
 }
+
+/**
+ * メニューに出すキーの表記. 設定の書き方の `Mod` は, OS の修飾キーの名前にする.
+ *
+ * @param text - 設定の `keybindings` の文字列. 空なら, 割り当てなし.
+ * @returns 表示する文字列.
+ */
+export function shortcutLabel(text: string): string {
+  const mac = navigator.userAgent.includes("Mac");
+  return text.replace("Mod", mac ? "Cmd" : "Ctrl");
+}

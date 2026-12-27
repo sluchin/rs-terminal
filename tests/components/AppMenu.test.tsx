@@ -26,7 +26,7 @@ describe("AppMenu", () => {
       "新しいタブ",
       "新しいウィンドウ",
       "貼り付けの履歴",
-      "ログを開始...",
+      "ログを開始",
       "rsterminal について",
     ]);
     expect(screen.getByRole("button", { name: "メニュー" })).toHaveAttribute(
@@ -70,7 +70,7 @@ describe("AppMenu", () => {
     } = setup();
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
     expect(onOpen).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始" }));
     expect(onToggleLog).toHaveBeenCalledOnce();
     rerender(
       <AppMenu

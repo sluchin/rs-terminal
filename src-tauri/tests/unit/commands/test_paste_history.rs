@@ -15,3 +15,16 @@ fn test_commands_add_load_and_clear() {
     clear_paste_history(app.state()).expect("clear");
     assert!(load_paste_history(app.state(), false).is_empty());
 }
+
+#[test]
+fn test_commands_stop_and_resume_recording() {
+    let app = tauri::test::mock_app();
+    app.manage(PasteHistory::new(None));
+    set_paste_recording(app.state(), false).expect("off");
+    assert!(!paste_recording(app.state()));
+    record_paste_history(app.state(), "a".to_string(), false).expect("record");
+    assert!(load_paste_history(app.state(), false).is_empty());
+    set_paste_recording(app.state(), true).expect("on");
+    record_paste_history(app.state(), "a".to_string(), false).expect("record");
+    assert_eq!(load_paste_history(app.state(), false), ["a"]);
+}

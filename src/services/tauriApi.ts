@@ -268,7 +268,7 @@ export function onPtyExit(
 }
 
 /**
- * コピーと貼り付けの履歴を読む.
+ * 貼り付けの履歴を読む.
  *
  * @param save - ファイルに保存するか (設定の `savePasteHistory`).
  * @returns 新しい順の文字列.
@@ -278,7 +278,7 @@ export function loadPasteHistory(save: boolean): Promise<string[]> {
 }
 
 /**
- * 文字列を, コピーと貼り付けの履歴に入れる.
+ * 文字列を, 貼り付けの履歴に入れる.
  *
  * @param text - 入れる文字列.
  * @param save - ファイルに保存するか (設定の `savePasteHistory`).
@@ -290,13 +290,13 @@ export async function addPasteHistory(
   await commands.addPasteHistory(text, save);
 }
 
-/** コピーと貼り付けの履歴を消す. */
+/** 貼り付けの履歴を消す. */
 export async function clearPasteHistory(): Promise<void> {
   await commands.clearPasteHistory();
 }
 
 /**
- * 指定した文字列だけを, コピーと貼り付けの履歴から消す.
+ * 指定した文字列だけを, 貼り付けの履歴から消す.
  *
  * @param texts - 消す文字列.
  * @param save - ファイルに保存するか (設定の `savePasteHistory`).
@@ -306,4 +306,35 @@ export async function removePasteHistory(
   save: boolean,
 ): Promise<void> {
   await commands.removePasteHistory(texts, save);
+}
+
+/**
+ * 記録する設定のときだけ, 貼り付けた文字列を, 履歴に入れる.
+ *
+ * @param text - 入れる文字列.
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
+ */
+export async function recordPasteHistory(
+  text: string,
+  save: boolean,
+): Promise<void> {
+  await commands.recordPasteHistory(text, save);
+}
+
+/**
+ * 貼り付けを記録するかを読む.
+ *
+ * @returns 記録するなら true.
+ */
+export function pasteRecording(): Promise<boolean> {
+  return commands.pasteRecording();
+}
+
+/**
+ * 貼り付けを記録するかを変える.
+ *
+ * @param recording - 記録するかどうか.
+ */
+export async function setPasteRecording(recording: boolean): Promise<void> {
+  await commands.setPasteRecording(recording);
 }

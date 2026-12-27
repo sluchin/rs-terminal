@@ -9,7 +9,9 @@ describe("TabBar", () => {
       onSelect: vi.fn(),
       onClose: vi.fn(),
       onRename: vi.fn(),
-      onCloseRight: vi.fn(),
+      onPaneAction: vi.fn(),
+      hasSelection: () => true,
+      shortcuts: {},
       onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
@@ -66,7 +68,9 @@ describe("TabBar", () => {
       onSelect: vi.fn(),
       onClose: vi.fn(),
       onRename: vi.fn(),
-      onCloseRight: vi.fn(),
+      onPaneAction: vi.fn(),
+      hasSelection: () => true,
+      shortcuts: {},
       onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
@@ -155,7 +159,7 @@ describe("TabBar の右クリックのメニュー", () => {
     const onNewWithShell = vi.fn();
     const onClose = vi.fn();
     const onRename = vi.fn();
-    const onCloseRight = vi.fn();
+    const onPaneAction = vi.fn();
     const onCloseOthers = vi.fn();
     render(
       <TabBar
@@ -164,7 +168,9 @@ describe("TabBar の右クリックのメニュー", () => {
         onSelect={vi.fn()}
         onClose={onClose}
         onRename={onRename}
-        onCloseRight={onCloseRight}
+        onPaneAction={onPaneAction}
+        hasSelection={(id) => id === 1}
+        shortcuts={{ copy: "Ctrl+Shift+C" }}
         onCloseOthers={onCloseOthers}
         onNew={vi.fn()}
         onNewWithShell={onNewWithShell}
@@ -172,22 +178,28 @@ describe("TabBar の右クリックのメニュー", () => {
         onMove={vi.fn()}
       />,
     );
-    return { onNewWithShell, onClose, onRename, onCloseRight, onCloseOthers };
+    return { onNewWithShell, onClose, onRename, onPaneAction, onCloseOthers };
   };
 
-  it("タブを右クリックすると、「タブを閉じる」とシェルを選ぶ項目を出し、シェルを選ぶと、そのシェルで新しいタブを作る", () => {
+  it("タブを右クリックすると、画面の操作、タブを閉じる項目、シェルを選ぶ項目を出し、シェルを選ぶと、そのシェルで新しいタブを作る", () => {
     const { onNewWithShell, onClose } = setupMenu(SHELLS);
     fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     const items = screen.getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
+      "検索",
+      "コピーCtrl+Shift+C",
+      "貼り付け",
+      "すべて選択",
+      "選択解除",
+      "リセット",
+      "リセットしてクリア",
       "タイトルを設定",
-      "タブを閉じる",
-      "右のタブを閉じる",
       "他のタブを閉じる",
+      "タブを閉じる",
       "cmd.exe で新しいタブ",
       "Git Bash で新しいタブ",
     ]);
-    fireEvent.click(items[5]);
+    fireEvent.click(items[11]);
     expect(onNewWithShell).toHaveBeenCalledWith("git-bash");
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -202,7 +214,7 @@ describe("TabBar の右クリックのメニュー", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("選べるシェルが無くても、タブでは「タブを閉じる」だけを出す", () => {
+  it("選べるシェルが無くても、タブでは、シェルの項目を除いて出す", () => {
     setupMenu([]);
     const prevented = !fireEvent.contextMenu(
       screen.getAllByText("ターミナル")[0],
@@ -211,38 +223,36 @@ describe("TabBar の右クリックのメニュー", () => {
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
+      "検索",
+      "コピーCtrl+Shift+C",
+      "貼り付け",
+      "すべて選択",
+      "選択解除",
+      "リセット",
+      "リセットしてクリア",
       "タイトルを設定",
-      "タブを閉じる",
-      "右のタブを閉じる",
       "他のタブを閉じる",
+      "タブを閉じる",
     ]);
   });
 
-  it("「右のタブを閉じる」を選ぶと、右クリックしたタブの ID で onCloseRight を呼ぶ", () => {
-    const { onCloseRight, onCloseOthers } = setupMenu(SHELLS);
+  it("画面への操作を選ぶと、右クリックしたタブの ID で頼む。選んでいなければ、コピーは押せない", () => {
+    const { onPaneAction } = setupMenu(SHELLS);
     fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "右のタブを閉じる" }));
-    expect(onCloseRight).toHaveBeenCalledWith(1);
-    expect(onCloseOthers).not.toHaveBeenCalled();
+    const copy = screen.getByRole("menuitem", { name: "コピー" });
+    expect(copy).toHaveTextContent("Ctrl+Shift+C");
+    fireEvent.click(copy);
+    expect(onPaneAction).toHaveBeenCalledWith(1, "copy");
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
+    expect(screen.getByRole("menuitem", { name: "コピー" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "選択解除" })).toBeDisabled();
   });
 
   it("「他のタブを閉じる」を選ぶと、右クリックしたタブの ID で onCloseOthers を呼ぶ", () => {
-    const { onCloseRight, onCloseOthers } = setupMenu(SHELLS);
+    const { onCloseOthers } = setupMenu(SHELLS);
     fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
     fireEvent.click(screen.getByRole("menuitem", { name: "他のタブを閉じる" }));
     expect(onCloseOthers).toHaveBeenCalledWith(2);
-    expect(onCloseRight).not.toHaveBeenCalled();
-  });
-
-  it("いちばん右のタブでは、「右のタブを閉じる」を選べない", () => {
-    setupMenu(SHELLS);
-    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
-    expect(
-      screen.getByRole("menuitem", { name: "右のタブを閉じる" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("menuitem", { name: "他のタブを閉じる" }),
-    ).toBeEnabled();
   });
 
   it("タブが 1 つだけのときは、「他のタブを閉じる」を選べない", () => {
@@ -253,7 +263,9 @@ describe("TabBar の右クリックのメニュー", () => {
         onSelect={vi.fn()}
         onClose={vi.fn()}
         onRename={vi.fn()}
-        onCloseRight={vi.fn()}
+        onPaneAction={vi.fn()}
+        hasSelection={() => true}
+        shortcuts={{}}
         onCloseOthers={vi.fn()}
         onNew={vi.fn()}
         onNewWithShell={vi.fn()}
@@ -264,9 +276,6 @@ describe("TabBar の右クリックのメニュー", () => {
     fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
     expect(
       screen.getByRole("menuitem", { name: "他のタブを閉じる" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("menuitem", { name: "右のタブを閉じる" }),
     ).toBeDisabled();
   });
 
@@ -296,7 +305,9 @@ describe("TabBar の右端", () => {
       onSelect: vi.fn(),
       onClose: vi.fn(),
       onRename: vi.fn(),
-      onCloseRight: vi.fn(),
+      onPaneAction: vi.fn(),
+      hasSelection: () => true,
+      shortcuts: {},
       onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
@@ -332,7 +343,9 @@ describe("TabBar の名前", () => {
         onSelect={vi.fn()}
         onClose={vi.fn()}
         onRename={onRename}
-        onCloseRight={vi.fn()}
+        onPaneAction={vi.fn()}
+        hasSelection={() => true}
+        shortcuts={{}}
         onCloseOthers={vi.fn()}
         onNew={vi.fn()}
         onNewWithShell={vi.fn()}

@@ -1,4 +1,4 @@
-//! コピーと貼り付けの履歴を, 読み書きするコマンド.
+//! 貼り付けの履歴を, 読み書きするコマンド.
 
 use tauri::State;
 
@@ -39,6 +39,61 @@ pub fn add_paste_history(
     save: bool,
 ) -> Result<(), String> {
     history.add(&text, save)
+}
+
+/// 記録する設定のときだけ, 貼り付けた文字列を履歴に入れます.
+///
+/// # Arguments
+///
+/// * `history` - 履歴の状態.
+/// * `text` - 入れる文字列.
+/// * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+///
+/// # Returns
+///
+/// 保存に失敗したら, その理由.
+#[tauri::command]
+#[specta::specta]
+pub fn record_paste_history(
+    history: State<'_, PasteHistory>,
+    text: String,
+    save: bool,
+) -> Result<(), String> {
+    history.record(&text, save)
+}
+
+/// 貼り付けを記録するかどうかを返します.
+///
+/// # Arguments
+///
+/// * `history` - 履歴の状態.
+///
+/// # Returns
+///
+/// 記録するなら `true`.
+#[tauri::command]
+#[specta::specta]
+pub fn paste_recording(history: State<'_, PasteHistory>) -> bool {
+    history.recording()
+}
+
+/// 貼り付けを記録するかどうかを変えます.
+///
+/// # Arguments
+///
+/// * `history` - 履歴の状態.
+/// * `recording` - 記録するかどうか.
+///
+/// # Returns
+///
+/// 保存に失敗したら, その理由.
+#[tauri::command]
+#[specta::specta]
+pub fn set_paste_recording(
+    history: State<'_, PasteHistory>,
+    recording: bool,
+) -> Result<(), String> {
+    history.set_recording(recording)
 }
 
 /// 指定した文字列だけを, 履歴から消します.

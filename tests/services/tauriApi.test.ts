@@ -42,6 +42,9 @@ import {
   addPasteHistory,
   clearPasteHistory,
   removePasteHistory,
+  recordPasteHistory,
+  pasteRecording,
+  setPasteRecording,
   newWindow,
   windowLabel,
   onAboutRequested,
@@ -112,6 +115,18 @@ describe("tauriApi", () => {
       texts: ["a"],
       save: true,
     });
+    await recordPasteHistory("c", true);
+    expect(invoke).toHaveBeenCalledWith("record_paste_history", {
+      text: "c",
+      save: true,
+    });
+    await setPasteRecording(false);
+    expect(invoke).toHaveBeenCalledWith("set_paste_recording", {
+      recording: false,
+    });
+    invoke.mockResolvedValue(true);
+    expect(await pasteRecording()).toBe(true);
+    expect(invoke).toHaveBeenCalledWith("paste_recording");
   });
 
   it("startPty はシェルを渡せる", async () => {

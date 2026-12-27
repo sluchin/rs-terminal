@@ -8,6 +8,11 @@ const handles = vi.hoisted(() => ({
   copy: vi.fn(),
   paste: vi.fn(),
   pasteText: vi.fn(),
+  selectAll: vi.fn(),
+  hasSelection: vi.fn(),
+  clearSelection: vi.fn(),
+  reset: vi.fn(),
+  resetAndClear: vi.fn(),
   focus: vi.fn(),
 }));
 
@@ -34,6 +39,11 @@ vi.mock("@/components/TerminalView", async () => {
         copy: async () => handles.copy(id),
         paste: async () => handles.paste(id),
         pasteText: (text) => handles.pasteText(id, text),
+        selectAll: () => handles.selectAll(id),
+        hasSelection: () => handles.hasSelection(id),
+        clearSelection: () => handles.clearSelection(id),
+        reset: () => handles.reset(id),
+        resetAndClear: () => handles.resetAndClear(id),
         focus: () => handles.focus(id),
       });
       return () => {
@@ -68,6 +78,8 @@ vi.mock("@/services/tauriApi", () => ({
   clearPasteHistory: vi.fn(),
   loadPasteHistory: vi.fn(),
   removePasteHistory: vi.fn(),
+  pasteRecording: vi.fn(),
+  setPasteRecording: vi.fn(),
   windowLabel: vi.fn(),
 }));
 
@@ -88,6 +100,8 @@ import {
   clearPasteHistory,
   loadPasteHistory,
   removePasteHistory,
+  pasteRecording,
+  setPasteRecording,
   windowLabel,
   type Config,
   type Keybindings,
@@ -202,12 +216,12 @@ describe("App", () => {
     expect(screen.getByText("0.3.0")).toBeInTheDocument();
   });
 
-  it("「≡」のメニューの「ログを開始...」で、保存の画面で選んだファイルへ、選んでいる画面の記録を始める", async () => {
+  it("「≡」のメニューの「ログを開始」で、保存の画面で選んだファイルへ、選んでいる画面の記録を始める", async () => {
     vi.mocked(chooseLogFile).mockResolvedValue("/tmp/a.log");
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
     await act(async () => {});
-    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始" }));
     await act(async () => {});
     expect(vi.mocked(chooseLogFile).mock.calls[0][0]).toMatch(
       /^rsterminal-\d{8}-\d{6}\.log$/,
@@ -225,7 +239,7 @@ describe("App", () => {
     vi.mocked(chooseLogFile).mockResolvedValue(null);
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始" }));
     await act(async () => {});
     expect(startLog).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -254,7 +268,7 @@ describe("App", () => {
     vi.mocked(startLog).mockRejectedValue("ログのファイルを開けない");
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始..." }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "ログを開始" }));
     await act(async () => {});
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(
@@ -451,6 +465,37 @@ describe("App", () => {
     expect(handles.paste).toHaveBeenCalledWith(id);
   });
 
+  it("タブの右クリックの操作は、そのタブの画面に届ける", async () => {
+    await renderApp();
+    const id = paneId(terms()[0]);
+    const choose = async (name: RegExp) => {
+      fireEvent.contextMenu(screen.getAllByRole("tab")[0]);
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+      await act(async () => {});
+    };
+    handles.hasSelection.mockReturnValue(true);
+    await choose(/^検索/);
+    expect(handles.find).toHaveBeenCalledWith(id);
+    expect(handles.focus).not.toHaveBeenCalled();
+    await choose(/^コピー/);
+    await choose(/^貼り付け/);
+    await choose(/^すべて選択/);
+    await choose(/^選択解除/);
+    await choose(/^リセット$/);
+    await choose(/^リセットしてクリア/);
+    for (const handle of [
+      handles.copy,
+      handles.paste,
+      handles.selectAll,
+      handles.clearSelection,
+      handles.reset,
+      handles.resetAndClear,
+    ]) {
+      expect(handle).toHaveBeenCalledWith(id);
+    }
+    expect(handles.focus).toHaveBeenCalledWith(id);
+  });
+
   it("画面を分けたら、新しく選んだ画面へ届ける", async () => {
     await renderApp();
     ctrlShift("KeyE");
@@ -533,10 +578,16 @@ describe("App", () => {
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
+      "検索Ctrl+Shift+F",
+      "コピーCtrl+Shift+C",
+      "貼り付けCtrl+Shift+V",
+      "すべて選択",
+      "選択解除",
+      "リセット",
+      "リセットしてクリア",
       "タイトルを設定",
-      "タブを閉じる",
-      "右のタブを閉じる",
       "他のタブを閉じる",
+      "タブを閉じる",
     ]);
   });
 
@@ -563,18 +614,6 @@ describe("App", () => {
     fireEvent.change(again, { target: { value: "" } });
     fireEvent.keyDown(again, { key: "Enter" });
     expect(screen.getByRole("tab")).toHaveTextContent("title-2");
-  });
-
-  it("タブを右クリックして、「右のタブを閉じる」を選ぶと、そのタブより右を全て閉じる", async () => {
-    await renderApp();
-    for (let i = 0; i < 2; i++) {
-      fireEvent.click(screen.getByLabelText("新しいタブ"));
-    }
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
-    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "右のタブを閉じる" }));
-    expect(screen.getAllByRole("tab")).toHaveLength(1);
-    expect(screen.getAllByText("ターミナル")[0]).toBeInTheDocument();
   });
 
   it("タブを右クリックして、「他のタブを閉じる」を選ぶと、そのタブだけを残す", async () => {
@@ -722,17 +761,36 @@ describe("App", () => {
         entries = [text, ...entries];
       });
       vi.mocked(loadPasteHistory).mockImplementation(async () => entries);
+      vi.mocked(pasteRecording).mockResolvedValue(true);
+      vi.mocked(setPasteRecording).mockResolvedValue(undefined);
       vi.mocked(clearPasteHistory).mockResolvedValue(undefined);
     });
 
-    it("いまのクリップボードと履歴を出し、選んだ文字列を、選んでいる画面へ貼る", async () => {
+    it("履歴を出すだけでは何も足さず、選んだ文字列を、選んでいる画面へ貼る", async () => {
       await renderApp();
       await open();
-      expect(addPasteHistory).toHaveBeenCalledWith("now", true);
-      expect(screen.getByRole("button", { name: "old" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "now" }));
-      expect(handles.pasteText).toHaveBeenCalledWith(expect.any(Number), "now");
+      expect(readClipboard).not.toHaveBeenCalled();
+      expect(addPasteHistory).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "old" }));
+      expect(handles.pasteText).toHaveBeenCalledWith(expect.any(Number), "old");
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("記録を止められる。また始められる", async () => {
+      await renderApp();
+      await open();
+      const box = screen.getByRole("checkbox", {
+        name: "貼り付けを記録する",
+      });
+      expect(box).toBeChecked();
+      fireEvent.click(box);
+      await act(async () => {});
+      expect(setPasteRecording).toHaveBeenLastCalledWith(false);
+      expect(box).not.toBeChecked();
+      fireEvent.click(box);
+      await act(async () => {});
+      expect(setPasteRecording).toHaveBeenLastCalledWith(true);
+      expect(box).toBeChecked();
     });
 
     it("入力欄の文字列を、履歴に足す。貼り付けのキーは、設定に従う", async () => {
@@ -764,8 +822,7 @@ describe("App", () => {
       expect(handles.focus).toHaveBeenCalled();
     });
 
-    it("「≡」のメニューから開き、消去できる。クリップボードを読めなくても開く", async () => {
-      vi.mocked(readClipboard).mockRejectedValue(new Error("empty"));
+    it("「≡」のメニューから開き、消去できる", async () => {
       await renderApp();
       fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "貼り付けの履歴" }));
@@ -780,6 +837,7 @@ describe("App", () => {
       vi.mocked(removePasteHistory).mockImplementation(async (texts) => {
         entries = entries.filter((entry) => !texts.includes(entry));
       });
+      entries = ["old", "kept"];
       await renderApp();
       await open();
       fireEvent.click(screen.getByRole("checkbox", { name: "old を選ぶ" }));
@@ -787,23 +845,12 @@ describe("App", () => {
       await act(async () => {});
       expect(removePasteHistory).toHaveBeenCalledWith(["old"], true);
       expect(screen.queryByRole("button", { name: "old" })).toBeNull();
-      expect(screen.getByRole("button", { name: "now" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "kept" })).toBeInTheDocument();
       vi.mocked(removePasteHistory).mockRejectedValue(new Error("busy"));
-      fireEvent.click(screen.getByRole("checkbox", { name: "now を選ぶ" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "kept を選ぶ" }));
       fireEvent.click(screen.getByRole("button", { name: "選択を削除" }));
       await act(async () => {});
-      expect(screen.getByRole("button", { name: "now" })).toBeInTheDocument();
-    });
-
-    it("消した文字列は、クリップボードに残っていても、開くときに入れ直さない", async () => {
-      await renderApp();
-      await open();
-      fireEvent.click(screen.getByRole("button", { name: "全履歴を消去" }));
-      await act(async () => {});
-      fireEvent.keyDown(window, { key: "Escape" });
-      vi.mocked(addPasteHistory).mockClear();
-      await open();
-      expect(addPasteHistory).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "kept" })).toBeInTheDocument();
     });
 
     it("読み書きや消去に失敗しても、例外にしない", async () => {
@@ -818,6 +865,31 @@ describe("App", () => {
       vi.mocked(loadPasteHistory).mockRejectedValue(new Error("broken"));
       await open();
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("追加に失敗しても、例外にしない", async () => {
+      vi.mocked(addPasteHistory).mockRejectedValue(new Error("full"));
+      await renderApp();
+      await open();
+      fireEvent.change(screen.getByLabelText("追加する文字列"), {
+        target: { value: "typed" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: "old" })).toBeInTheDocument();
+    });
+
+    it("記録の読み書きに失敗しても、例外にしない", async () => {
+      vi.mocked(pasteRecording).mockRejectedValue(new Error("broken"));
+      vi.mocked(setPasteRecording).mockRejectedValue(new Error("busy"));
+      await renderApp();
+      await open();
+      const box = screen.getByRole("checkbox", {
+        name: "貼り付けを記録する",
+      });
+      fireEvent.click(box);
+      await act(async () => {});
+      expect(box).toBeChecked();
     });
   });
 });

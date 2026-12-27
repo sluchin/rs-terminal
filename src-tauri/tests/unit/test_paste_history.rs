@@ -109,3 +109,21 @@ fn test_default_location_is_in_the_config_directory() {
     let path = PasteHistory::default_location().path.expect("path");
     assert!(path.ends_with("rsterminal/paste_history.json"));
 }
+
+#[test]
+fn test_record_follows_the_saved_setting() {
+    let (history, path, _dir) = history();
+    assert!(history.recording());
+    history.set_recording(false).expect("off");
+    history.record("secret", true).expect("record");
+    assert!(history.list(true).is_empty());
+    // 別に起動したアプリと, 次の起動でも, 止まったまま
+    assert!(!PasteHistory::new(Some(path)).recording());
+    history.set_recording(true).expect("on");
+    history.record("text", true).expect("record");
+    assert_eq!(history.list(true), ["text"]);
+
+    let nowhere = PasteHistory::new(None);
+    nowhere.set_recording(false).expect("off");
+    assert!(!nowhere.recording());
+}
