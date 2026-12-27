@@ -4,6 +4,9 @@
 //! パスワードなども残りうるので, 利用者だけが読める権限 (Unix) で書きます.
 //! 設定の `savePasteHistory` が false なら, メモリーだけに持ち, ファイルは消します.
 //! 全ウィンドウで 1 つの履歴を使います. ファイルは操作のたびに読み直すので, 別に起動したアプリの追加も消しません.
+//!
+//! 自動では入れ直さない文字列 (`.excluded`) と, 前に見たクリップボードの内容 (`.seen`) は, 文字列そのものではなく
+//! ハッシュを保存します. 次の起動でも, 消した内容が戻らず, 順番も変わりません.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -15,6 +18,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub const MAX_ENTRIES: usize = 50;
 /// 1 件の長さ (文字数) の上限. これより長い文字列は, 残さない.
 pub const MAX_LENGTH: usize = 100_000;
+/// 自動では入れ直さない文字列を, 覚える件数.
+const MAX_EXCLUDED: usize = 200;
 
 /// 履歴の状態. アプリが管理する.
 pub struct PasteHistory {
@@ -24,10 +29,10 @@ pub struct PasteHistory {
     memory: Mutex<Vec<String>>,
     /// ファイルが無いときの, 記録を止めているかどうか.
     paused: AtomicBool,
-    /// 消した文字列. クリップボードに残っていても, 自動では入れ直さない.
-    removed: Mutex<HashSet<String>>,
-    /// 前に取り込もうとしたクリップボードの内容.
-    seen: Mutex<String>,
+    /// 保存しないときの, 自動では入れ直さない文字列のハッシュ (新しい順).
+    excluded: Mutex<Vec<u64>>,
+    /// 保存しないときの, 前に見たクリップボードの内容のハッシュ.
+    seen: Mutex<Option<u64>>,
 }
 
 impl PasteHistory {
@@ -41,7 +46,7 @@ impl PasteHistory {
             path,
             memory: Mutex::new(Vec::new()),
             paused: AtomicBool::new(false),
-            removed: Mutex::default(),
+            excluded: Mutex::default(),
             seen: Mutex::default(),
         }
     }
@@ -86,18 +91,20 @@ impl PasteHistory {
         self.paused.store(!recording, Ordering::Relaxed);
         match &self.path {
             Some(path) if recording => remove(&marker(path)),
-            Some(path) => write(&marker(path), &[]),
+            Some(path) => write(&marker(path), b""),
             None => Ok(()),
         }
     }
 
-    /// 記録する設定のときだけ, 貼り付けた文字列を足します.
+    /// 記録する設定のときだけ, コピーしたか貼り付けた文字列を足します.
+    /// どちらもクリップボードの内容なので, 見たものとして覚えます (ウィンドウに戻っても, 取り込み直さないように).
     ///
     /// # Errors
     ///
     /// ファイルを書けないとき.
     pub fn record(&self, text: &str, save: bool) -> Result<(), String> {
         if self.recording() {
+            self.see(text, save);
             self.add(text, save)
         } else {
             Ok(())
@@ -106,25 +113,42 @@ impl PasteHistory {
 
     /// ほかのアプリがクリップボードに入れた文字列を足します.
     /// 記録を止めているときと, 消した文字列 ([`Self::skip`] を含む) は, 足しません.
-    /// 前に取り込もうとした内容と同じなら, 何もしません (ウィンドウに戻るたびに, 順番が変わらないように).
+    /// 前に見た内容と同じなら, 何もしません (ウィンドウに戻るたびに, 順番が変わらないように).
     ///
     /// # Errors
     ///
     /// ファイルを書けないとき.
     pub fn import(&self, text: &str, save: bool) -> Result<(), String> {
-        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        let unchanged = *seen == text;
-        text.clone_into(&mut seen);
-        if unchanged || self.removed().contains(text) {
+        if !self.see(text, save) || self.exclusions(save).contains(&hash(text)) || !self.recording()
+        {
             Ok(())
         } else {
-            self.record(text, save)
+            self.add(text, save)
         }
     }
 
     /// この文字列を, [`Self::import`] で足さないようにします.
-    pub fn skip(&self, text: &str) {
-        self.removed().insert(text.to_string());
+    ///
+    /// # Errors
+    ///
+    /// ファイルを書けないとき.
+    pub fn skip(&self, text: &str, save: bool) -> Result<(), String> {
+        self.exclude(&[text.to_string()], save)
+    }
+
+    /// 保存しない設定になったら, 残っているファイルを消します. 記録を止めている目印は, 残します.
+    ///
+    /// # Errors
+    ///
+    /// ファイルを消せないとき.
+    pub fn discard_files(&self) -> Result<(), String> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        remove(path)?;
+        remove(&backup(path))?;
+        remove(&exclusion_file(path))?;
+        remove(&seen_file(path))
     }
 
     /// 文字列を, 履歴の先頭に入れます. 同じ文字列があれば, 先頭へ移します.
@@ -142,7 +166,7 @@ impl PasteHistory {
         if text.trim().is_empty() || text.chars().count() > MAX_LENGTH {
             return Ok(());
         }
-        self.removed().remove(text);
+        self.include(text, save)?;
         let mut memory = self.lock();
         let mut entries = self.current(&memory, save);
         entries.retain(|entry| entry != text);
@@ -162,7 +186,7 @@ impl PasteHistory {
     ///
     /// 保存に失敗したら, その理由.
     pub fn remove(&self, texts: &[String], save: bool) -> Result<(), String> {
-        self.removed().extend(texts.iter().cloned());
+        self.exclude(texts, save)?;
         let mut memory = self.lock();
         let mut entries = self.current(&memory, save);
         entries.retain(|entry| !texts.contains(entry));
@@ -174,12 +198,17 @@ impl PasteHistory {
     /// # Returns
     ///
     /// ファイルを消せなければ, その理由.
-    pub fn clear(&self) -> Result<(), String> {
+    pub fn clear(&self, save: bool) -> Result<(), String> {
         let mut memory = self.lock();
         // メモリーとファイルの, どちらの文字列も, 自動では入れ直さない
-        self.removed().extend(self.current(&memory, true));
-        self.removed().extend(memory.drain(..));
-        self.path.as_deref().map_or(Ok(()), remove)
+        let mut entries = self.current(&memory, true);
+        entries.append(&mut memory);
+        self.exclude(&entries, save)?;
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        remove(&backup(path))?;
+        remove(path)
     }
 
     /// 履歴を置き換えます. 保存しないときは, メモリーに持ち, ファイルを消します.
@@ -190,7 +219,10 @@ impl PasteHistory {
         save: bool,
     ) -> Result<(), String> {
         match &self.path {
-            Some(path) if save => write(path, &entries),
+            Some(path) if save => {
+                keep_malformed(path)?;
+                write_json(path, &entries)
+            }
             path => {
                 *memory = entries;
                 path.as_deref().map_or(Ok(()), remove)
@@ -198,8 +230,75 @@ impl PasteHistory {
         }
     }
 
-    fn removed(&self) -> MutexGuard<'_, HashSet<String>> {
-        self.removed.lock().unwrap_or_else(PoisonError::into_inner)
+    /// 文字列を, 自動では入れ直さないようにします.
+    fn exclude(&self, texts: &[String], save: bool) -> Result<(), String> {
+        let mut hashes: Vec<u64> = texts.iter().map(|text| hash(text)).collect();
+        let mut listed: HashSet<u64> = hashes.iter().copied().collect();
+        hashes.extend(
+            self.exclusions(save)
+                .into_iter()
+                .filter(|h| listed.insert(*h)),
+        );
+        hashes.truncate(MAX_EXCLUDED);
+        self.store_exclusions(hashes, save)
+    }
+
+    /// 文字列を, また取り込めるようにします (利用者がコピーや追加をしたとき).
+    fn include(&self, text: &str, save: bool) -> Result<(), String> {
+        let mut hashes = self.exclusions(save);
+        let count = hashes.len();
+        hashes.retain(|h| *h != hash(text));
+        if hashes.len() == count {
+            Ok(())
+        } else {
+            self.store_exclusions(hashes, save)
+        }
+    }
+
+    fn exclusions(&self, save: bool) -> Vec<u64> {
+        match &self.path {
+            Some(path) if save => std::fs::read_to_string(exclusion_file(path))
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
+            _ => self.excluded().clone(),
+        }
+    }
+
+    fn store_exclusions(&self, hashes: Vec<u64>, save: bool) -> Result<(), String> {
+        match &self.path {
+            Some(path) if save => write_json(&exclusion_file(path), &hashes),
+            _ => {
+                *self.excluded() = hashes;
+                Ok(())
+            }
+        }
+    }
+
+    /// クリップボードの内容を覚えて, 前に覚えた内容から変わったかを返します.
+    fn see(&self, text: &str, save: bool) -> bool {
+        let new = hash(text);
+        let file = self.path.as_deref().filter(|_| save).map(seen_file);
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let old = match &file {
+            Some(file) => std::fs::read_to_string(file)
+                .ok()
+                .and_then(|text| text.parse().ok()),
+            None => *seen,
+        };
+        *seen = Some(new);
+        let changed = old != Some(new);
+        if let Some(file) = file.filter(|_| changed) {
+            // 書けないときは, 次も取り込むだけ
+            if let Err(e) = write(&file, new.to_string().as_bytes()) {
+                log::warn!("{e}");
+            }
+        }
+        changed
+    }
+
+    fn excluded(&self) -> MutexGuard<'_, Vec<u64>> {
+        self.excluded.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<String>> {
@@ -236,27 +335,69 @@ fn read(path: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// ファイルへ書きます. 書きかけが残らないよう, 別のファイルに書いてから, 置き換えます.
-fn write(path: &Path, entries: &[String]) -> Result<(), String> {
+/// 文字列のハッシュ (FNV-1a). 版が違う実行ファイルでも, 同じ値になる.
+fn hash(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// 自動では入れ直さない文字列のハッシュのファイル.
+fn exclusion_file(path: &Path) -> PathBuf {
+    path.with_extension("excluded")
+}
+
+/// 前に見たクリップボードの内容のハッシュのファイル.
+fn seen_file(path: &Path) -> PathBuf {
+    path.with_extension("seen")
+}
+
+/// 書式が壊れた履歴を残すファイル.
+fn backup(path: &Path) -> PathBuf {
+    path.with_extension("json.bak")
+}
+
+/// 書式が壊れた履歴は, 上書きする前に, 名前を変えて残す.
+fn keep_malformed(path: &Path) -> Result<(), String> {
+    let malformed = std::fs::read_to_string(path)
+        .is_ok_and(|text| serde_json::from_str::<Vec<String>>(&text).is_err());
+    if malformed {
+        std::fs::rename(path, backup(path)).map_err(|e| save_error(path, &e))?;
+    }
+    Ok(())
+}
+
+/// 値を JSON にして, ファイルへ書きます.
+fn write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(value).map_err(|e| save_error(path, &e.into()))?;
+    write(path, json.as_bytes())
+}
+
+/// 保存に失敗した理由の文.
+fn save_error(path: &Path, e: &std::io::Error) -> String {
+    format!(
+        "Could not save the clipboard history ({}): {e}",
+        path.display()
+    )
+}
+
+/// ファイルへ書きます. 利用者だけが読める権限 (Unix) にします.
+/// 書きかけが残らないよう, 別のファイルに書いてから, 置き換えます.
+fn write(path: &Path, contents: &[u8]) -> Result<(), String> {
     let run = || -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let temporary = path.with_extension("json.tmp");
+        let mut temporary = path.as_os_str().to_owned();
+        temporary.push(".tmp");
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let json = serde_json::to_string_pretty(entries)?;
-        options.open(&temporary)?.write_all(json.as_bytes())?;
+        options.open(&temporary)?.write_all(contents)?;
         std::fs::rename(&temporary, path)
     };
-    run().map_err(|e| {
-        format!(
-            "Could not save the clipboard history ({}): {e}",
-            path.display()
-        )
-    })
+    run().map_err(|e| save_error(path, &e))
 }
 
 /// ファイルを消します. 無ければ, 何もしません.

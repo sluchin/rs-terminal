@@ -12,7 +12,7 @@ fn test_commands_add_load_and_clear() {
     add_paste_history(app.state(), "b".to_string(), false).expect("add");
     remove_paste_history(app.state(), vec!["b".to_string()], false).expect("remove");
     assert_eq!(load_paste_history(app.state(), false), ["a"]);
-    clear_paste_history(app.state()).expect("clear");
+    clear_paste_history(app.state(), false).expect("clear");
     assert!(load_paste_history(app.state(), false).is_empty());
 }
 
@@ -33,7 +33,7 @@ fn test_commands_stop_and_resume_recording() {
 fn test_commands_import_except_skipped_texts() {
     let app = tauri::test::mock_app();
     app.manage(PasteHistory::new(None));
-    skip_paste_history(app.state(), "a".to_string());
+    skip_paste_history(app.state(), "a".to_string(), false).expect("skip");
     import_paste_history(app.state(), "a".to_string(), false).expect("import");
     import_paste_history(app.state(), "b".to_string(), false).expect("import");
     assert_eq!(load_paste_history(app.state(), false), ["b"]);

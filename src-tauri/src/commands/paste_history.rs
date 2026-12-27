@@ -89,10 +89,19 @@ pub fn import_paste_history(
 ///
 /// * `history` - 履歴の状態.
 /// * `text` - 入れない文字列.
+/// * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+///
+/// # Returns
+///
+/// 保存に失敗したら, その理由.
 #[tauri::command]
 #[specta::specta]
-pub fn skip_paste_history(history: State<'_, PasteHistory>, text: String) {
-    history.skip(&text);
+pub fn skip_paste_history(
+    history: State<'_, PasteHistory>,
+    text: String,
+    save: bool,
+) -> Result<(), String> {
+    history.skip(&text, save)
 }
 
 /// クリップボードを記録するかどうかを返します.
@@ -155,14 +164,15 @@ pub fn remove_paste_history(
 /// # Arguments
 ///
 /// * `history` - 履歴の状態.
+/// * `save` - ファイルに保存するか (設定の `savePasteHistory`).
 ///
 /// # Returns
 ///
 /// ファイルを消せなければ, その理由.
 #[tauri::command]
 #[specta::specta]
-pub fn clear_paste_history(history: State<'_, PasteHistory>) -> Result<(), String> {
-    history.clear()
+pub fn clear_paste_history(history: State<'_, PasteHistory>, save: bool) -> Result<(), String> {
+    history.clear(save)
 }
 
 #[cfg(test)]

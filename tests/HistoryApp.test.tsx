@@ -161,7 +161,7 @@ describe("HistoryApp", () => {
     expect(setPasteRecording).toHaveBeenLastCalledWith(false);
     expect(skipPasteHistory).not.toHaveBeenCalled();
     await record();
-    expect(skipPasteHistory).toHaveBeenCalledWith("now");
+    expect(skipPasteHistory).toHaveBeenCalledWith("now", true);
     expect(setPasteRecording).toHaveBeenLastCalledWith(true);
   });
 

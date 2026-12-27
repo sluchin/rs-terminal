@@ -123,3 +123,47 @@ fn test_list_shells_is_empty_except_on_windows() {
         assert_eq!(list_shells()[0].value, "cmd.exe");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn test_start_pty_reports_a_log_that_cannot_be_written() {
+    struct Broken;
+    impl std::io::Write for Broken {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("disk full"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let app = tauri::test::mock_app();
+    app.manage(PtyState::default());
+    app.manage(LogState::default());
+    app.manage(ConfigPath(None));
+    app.state::<LogState>().start(
+        10,
+        crate::session_log::SessionLog::new(Box::new(Broken), false, None),
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.listen(EVENT_LOG_FAILED, move |event| {
+        let _ = tx.send(event.payload().to_string());
+    });
+    let handle = app.handle().clone();
+    start_pty(
+        handle,
+        app.state(),
+        app.state(),
+        10,
+        24,
+        80,
+        Some("/bin/sh".to_string()),
+    )
+    .expect("start");
+    write_pty(app.state(), 10, "echo x\n".to_string()).expect("write");
+    let payload = rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("失敗のイベント");
+    assert_eq!(payload, r#"{"id":10,"message":"disk full"}"#);
+    assert!(std::io::Write::flush(&mut Broken).is_ok());
+    stop_pty(app.state(), app.state(), 10);
+}

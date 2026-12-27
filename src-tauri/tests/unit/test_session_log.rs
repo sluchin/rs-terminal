@@ -119,6 +119,15 @@ fn test_log_state_records_only_while_active() {
 fn test_log_state_stops_the_log_when_writing_fails() {
     let state = LogState::default();
     state.start(3, SessionLog::new(Box::new(Broken), false, None));
-    state.record(3, "x");
+    assert!(state.record(3, "x").is_some());
     assert!(!state.is_active(3));
+}
+
+#[test]
+fn test_plain_filter_removes_control_strings() {
+    let mut filter = PlainFilter::default();
+    assert_eq!(filter.feed("a\x1bPq#0;2;0\x07~~"), "a");
+    // 途中で切れても, 続きも取り除く
+    assert_eq!(filter.feed("~\x1b\\b\x1bXsos\x1b\\"), "b");
+    assert_eq!(filter.feed("\x1b^pm\x1b\\\x1b_apc\x1b\\c"), "c");
 }

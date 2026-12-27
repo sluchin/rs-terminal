@@ -102,7 +102,9 @@ export default function HistoryApp({
     // 止めている間にコピーしたもの (パスワードなど) は, 再開しても取り込まない
     const skip = next
       ? readClipboard()
-          .then(skipPasteHistory)
+          .then((text) =>
+            skipPasteHistory(text, loaded.config.savePasteHistory),
+          )
           .catch((e) => log.debug("skip clipboard failed", e))
       : Promise.resolve();
     skip
@@ -144,7 +146,7 @@ export default function HistoryApp({
           );
         }}
         onClear={() => {
-          clearPasteHistory()
+          clearPasteHistory(loaded.config.savePasteHistory)
             .then(reload)
             .catch((e) => log.error("clear_paste_history failed", e));
         }}

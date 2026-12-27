@@ -7,7 +7,7 @@ export const commands = {
 	/**
 	 *  シェルを疑似端末の中で起動します. 同じ ID の疑似端末が起動していれば, 終了させて置き換えます.
 	 * 
-	 *  出力は [`EVENT_OUTPUT`], 終了は [`EVENT_EXIT`] のイベントで知らせます.
+	 *  出力は [`EVENT_OUTPUT`], 終了は [`EVENT_EXIT`], ログを書けなかったことは [`EVENT_LOG_FAILED`] のイベントで知らせます.
 	 * 
 	 *  # Arguments
 	 * 
@@ -112,10 +112,12 @@ export const commands = {
 	isLogging: (id: number) => __TAURI_INVOKE<boolean>("is_logging", { id }),
 	/**
 	 *  設定ファイルを読み込みます. 読めなくても, 既定の設定を返します.
+	 *  履歴を保存しない設定なら, 残っている履歴のファイルを消します.
 	 * 
 	 *  # Arguments
 	 * 
 	 *  * `path` - 設定ファイルの場所.
+	 *  * `history` - 履歴の状態.
 	 * 
 	 *  # Returns
 	 * 
@@ -155,12 +157,13 @@ export const commands = {
 	 *  # Arguments
 	 * 
 	 *  * `history` - 履歴の状態.
+	 *  * `save` - ファイルに保存するか (設定の `savePasteHistory`).
 	 * 
 	 *  # Returns
 	 * 
 	 *  ファイルを消せなければ, その理由.
 	 */
-	clearPasteHistory: () => __TAURI_INVOKE<null>("clear_paste_history"),
+	clearPasteHistory: (save: boolean) => __TAURI_INVOKE<null>("clear_paste_history", { save }),
 	/**
 	 *  指定した文字列だけを, 履歴から消します.
 	 * 
@@ -235,8 +238,13 @@ export const commands = {
 	 * 
 	 *  * `history` - 履歴の状態.
 	 *  * `text` - 入れない文字列.
+	 *  * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+	 * 
+	 *  # Returns
+	 * 
+	 *  保存に失敗したら, その理由.
 	 */
-	skipPasteHistory: (text: string) => __TAURI_INVOKE<void>("skip_paste_history", { text }),
+	skipPasteHistory: (text: string, save: boolean) => __TAURI_INVOKE<null>("skip_paste_history", { text, save }),
 	/**
 	 *  クリップボードの履歴のウィンドウを開きます. 開いていれば, 前に出します.
 	 * 

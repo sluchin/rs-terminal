@@ -87,6 +87,7 @@ vi.mock("@/services/tauriApi", () => ({
   importPasteHistory: vi.fn(),
   openHistoryWindow: vi.fn(),
   onHistoryPaste: vi.fn(),
+  onLogFailed: vi.fn(),
 }));
 
 import App from "@/App";
@@ -107,6 +108,7 @@ import {
   importPasteHistory,
   openHistoryWindow,
   onHistoryPaste,
+  onLogFailed,
   type Config,
   type Keybindings,
 } from "@/services/tauriApi";
@@ -172,6 +174,8 @@ const ctrlShift = (code: string) =>
   fireEvent.keyDown(window, { code, ctrlKey: true, shiftKey: true });
 
 let aboutHandler: () => void;
+let logFailed: (id: number, message: string) => void;
+const unlistenLog = vi.fn();
 const unlistenAbout = vi.fn();
 
 describe("App", () => {
@@ -180,6 +184,10 @@ describe("App", () => {
     vi.clearAllMocks();
     vi.mocked(listShells).mockResolvedValue([]);
     vi.mocked(onHistoryPaste).mockResolvedValue(() => {});
+    vi.mocked(onLogFailed).mockImplementation(async (handler) => {
+      logFailed = handler;
+      return unlistenLog;
+    });
     vi.mocked(isDecorated).mockResolvedValue(true);
     vi.mocked(readClipboard).mockResolvedValue("");
     vi.mocked(importPasteHistory).mockResolvedValue(undefined);
@@ -242,6 +250,20 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "ログを停止" }));
     await act(async () => {});
     expect(stopLog).toHaveBeenCalledWith(2);
+  });
+
+  it("記録を書けずに止まったら、このウィンドウの画面のときだけ、理由を出す", async () => {
+    await renderApp();
+    // ほかのウィンドウの画面
+    await act(async () => logFailed(999999, "disk full"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await act(async () => logFailed(paneId(terms()[0]), "disk full"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "ログを記録できない: disk full",
+    );
+    cleanup();
+    await act(async () => {});
+    expect(unlistenLog).toHaveBeenCalled();
   });
 
   it("保存の画面を取りやめたら、記録を始めない", async () => {

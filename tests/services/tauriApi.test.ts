@@ -68,6 +68,7 @@ import {
   newWindow,
   windowLabel,
   onAboutRequested,
+  onLogFailed,
   logFrontendMessage,
   onPtyExit,
   listShells,
@@ -104,8 +105,11 @@ describe("tauriApi", () => {
       save: true,
     });
     expect(emit).toHaveBeenCalledWith("paste-history-changed");
-    await skipPasteHistory("b");
-    expect(invoke).toHaveBeenCalledWith("skip_paste_history", { text: "b" });
+    await skipPasteHistory("b", true);
+    expect(invoke).toHaveBeenCalledWith("skip_paste_history", {
+      text: "b",
+      save: true,
+    });
   });
 
   it("履歴のウィンドウと、イベントでやり取りする", async () => {
@@ -162,8 +166,8 @@ describe("tauriApi", () => {
       text: "b",
       save: false,
     });
-    await clearPasteHistory();
-    expect(invoke).toHaveBeenCalledWith("clear_paste_history");
+    await clearPasteHistory(true);
+    expect(invoke).toHaveBeenCalledWith("clear_paste_history", { save: true });
     await removePasteHistory(["a"], true);
     expect(invoke).toHaveBeenCalledWith("remove_paste_history", {
       texts: ["a"],
@@ -303,5 +307,14 @@ describe("tauriApi", () => {
     expect(handler).not.toHaveBeenCalled();
     listen.mock.calls[0][1]({ payload: { id: 3 } });
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("onLogFailed は, ID と理由を渡す", async () => {
+    listen.mockResolvedValue(vi.fn());
+    const handler = vi.fn();
+    await onLogFailed(handler);
+    expect(listen.mock.calls[0][0]).toBe("log-failed");
+    listen.mock.calls[0][1]({ payload: { id: 3, message: "disk full" } });
+    expect(handler).toHaveBeenCalledWith(3, "disk full");
   });
 });

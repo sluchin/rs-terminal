@@ -25,6 +25,8 @@ enum FilterState {
     Osc,
     /// OSC の途中で ESC が来た直後 (`ESC \` の終わりを待つ).
     OscEscape,
+    /// DCS, SOS, PM, APC (`ESC P` など) の途中. `ESC \` まで (BEL では終わらない).
+    Control,
     /// 文字集合の指定 (`ESC (` など) の直後. 1 文字で終わる.
     Charset,
 }
@@ -72,6 +74,7 @@ impl PlainFilter {
                 FilterState::Escape => match c {
                     '[' => FilterState::Csi,
                     ']' => FilterState::Osc,
+                    'P' | 'X' | '^' | '_' => FilterState::Control,
                     '(' | ')' | '*' | '+' | '#' | '%' => FilterState::Charset,
                     _ => FilterState::Text,
                 },
@@ -82,6 +85,8 @@ impl PlainFilter {
                     '\x1b' => FilterState::OscEscape,
                     _ => FilterState::Osc,
                 },
+                FilterState::Control if c == '\x1b' => FilterState::OscEscape,
+                FilterState::Control => FilterState::Control,
                 FilterState::OscEscape | FilterState::Charset => FilterState::Text,
             };
         }
@@ -252,16 +257,16 @@ impl LogState {
     ///
     /// * `id` - 疑似端末の ID.
     /// * `text` - 端末の出力の一部.
-    pub fn record(&self, id: u32, text: &str) {
+    ///
+    /// # Returns
+    ///
+    /// 書けずに記録を止めたときは, その理由.
+    pub fn record(&self, id: u32, text: &str) -> Option<String> {
         let mut logs = self.lock();
-        let failed = match logs.get_mut(&id) {
-            Some(log) => log.write_output(text).err(),
-            None => return,
-        };
-        if let Some(e) = failed {
-            logs.remove(&id);
-            log::warn!("Failed to write the log, stopping the recording: id={id}: {e}");
-        }
+        let e = logs.get_mut(&id)?.write_output(text).err()?;
+        logs.remove(&id);
+        log::warn!("Failed to write the log, stopping the recording: id={id}: {e}");
+        Some(e.to_string())
     }
 
     /// 内部の錠を取ります. 他のスレッドが錠を持ったまま失敗していても, 中身をそのまま使います.

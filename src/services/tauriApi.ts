@@ -26,6 +26,8 @@ export type ConfigResult = ConfigResult_Serialize;
 const EVENT_OUTPUT = "pty-output";
 /** 疑似端末の中のプロセスの終了を知らせるイベントの名前 (バックエンドの `EVENT_EXIT`). */
 const EVENT_EXIT = "pty-exit";
+/** ログを書けずに記録が止まったことを知らせるイベントの名前 (バックエンドの `EVENT_LOG_FAILED`). */
+const EVENT_LOG_FAILED = "log-failed";
 
 /**
  * 設定ファイルを読み込む. 読めなくても, 既定の設定と理由を返す.
@@ -249,6 +251,26 @@ export function onAboutRequested(handler: () => void): Promise<UnlistenFn> {
   return getCurrentWindow().listen(EVENT_ABOUT, () => handler());
 }
 
+/** `log-failed` のペイロード (バックエンドの `LogFailed`). */
+interface LogFailedPayload {
+  id: number;
+  message: string;
+}
+
+/**
+ * ログを書けずに記録が止まったら呼ぶ処理を登録する. 全ウィンドウに届くので, ID で自分の画面かを調べる.
+ *
+ * @param handler - 疑似端末の ID と, 理由を受け取る処理.
+ * @returns 登録を外す関数.
+ */
+export function onLogFailed(
+  handler: (id: number, message: string) => void,
+): Promise<UnlistenFn> {
+  return listen<LogFailedPayload>(EVENT_LOG_FAILED, (event) =>
+    handler(event.payload.id, event.payload.message),
+  );
+}
+
 /** `pty-exit` のペイロード (バックエンドの `PtyExit`). */
 interface ExitPayload {
   id: number;
@@ -309,9 +331,13 @@ export async function addPasteHistory(
   await commands.addPasteHistory(text, save);
 }
 
-/** クリップボードの履歴を消す. */
-export async function clearPasteHistory(): Promise<void> {
-  await commands.clearPasteHistory();
+/**
+ * クリップボードの履歴を消す.
+ *
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
+ */
+export async function clearPasteHistory(save: boolean): Promise<void> {
+  await commands.clearPasteHistory(save);
 }
 
 /**
@@ -392,9 +418,13 @@ export async function importPasteHistory(
  * 文字列を, 自動では履歴に入れないようにする.
  *
  * @param text - 文字列.
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
  */
-export async function skipPasteHistory(text: string): Promise<void> {
-  await commands.skipPasteHistory(text);
+export async function skipPasteHistory(
+  text: string,
+  save: boolean,
+): Promise<void> {
+  await commands.skipPasteHistory(text, save);
 }
 
 /**

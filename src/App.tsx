@@ -35,6 +35,7 @@ import {
   chooseLogFile,
   importPasteHistory,
   onHistoryPaste,
+  onLogFailed,
   openHistoryWindow,
   getAppInfo,
   isLogging,
@@ -173,6 +174,20 @@ export default function App(): ReactElement | null {
       // 上の effect で, 先に入れてある
       (pasteActive.current as (text: string) => void)(text),
     );
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
+  // このウィンドウの画面の記録が, 書けずに止まったら, 理由を上に表示する.
+  const paneIds = useRef<number[]>([]);
+  useEffect(() => {
+    paneIds.current = state.tabs.flatMap((tab) => leaves(tab.root));
+  }, [state]);
+  useEffect(() => {
+    const unlisten = onLogFailed((id, message) => {
+      if (paneIds.current.includes(id)) setLogError(message);
+    });
     return () => {
       unlisten.then((stop) => stop());
     };

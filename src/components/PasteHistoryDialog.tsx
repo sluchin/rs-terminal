@@ -65,10 +65,18 @@ export default function PasteHistoryDialog({
   // 消したあとなどに, 履歴に無い文字列のチェックは数えない.
   const selected = entries.filter((entry) => checked.has(entry));
 
+  // フォーカスしている項目の文字列. 項目のほかにフォーカスがあれば, undefined.
+  const focused = useRef<string>(undefined);
+
   // 開いたら, いちばん新しい項目 (無ければ, ダイアログ) にフォーカスする.
+  // 履歴が変わっても, 選んでいた項目が残っていれば, そのままにする (Enter で, 別の項目を貼らないように).
   useEffect(() => {
     const dialog = dialogRef.current as HTMLDivElement;
-    (dialog.querySelector<HTMLButtonElement>("li button") ?? dialog).focus();
+    const items = Array.from(
+      dialog.querySelectorAll<HTMLButtonElement>("li button"),
+    );
+    const same = items.find((item) => item.title === focused.current);
+    (same ?? items[0] ?? dialog).focus();
   }, [entries]);
 
   const toggle = (entry: string): void => {
@@ -129,7 +137,11 @@ export default function PasteHistoryDialog({
   const list = (items: readonly string[], removable: boolean): ReactElement => (
     <ul>
       {items.map((item, index) => (
-        <li key={`${index}:${item}`} data-index={removable ? index : undefined}>
+        <li
+          // 履歴は同じ文字列が無いので, 順番が変わっても, 同じ要素を使う (押している間に変わっても, クリックを失わない).
+          key={removable ? item : `${index}:${item}`}
+          data-index={removable ? index : undefined}
+        >
           {removable && (
             <input
               type="checkbox"
@@ -156,6 +168,11 @@ export default function PasteHistoryDialog({
         tabIndex={-1}
         className="about paste-history"
         onMouseDown={(event) => event.stopPropagation()}
+        onFocus={(event) => {
+          focused.current = event.target.closest("li")
+            ? event.target.title || focused.current
+            : undefined;
+        }}
       >
         <h2>{t("Clipboard history")}</h2>
         <label className="paste-history-record">

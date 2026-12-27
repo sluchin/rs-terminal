@@ -13,6 +13,18 @@ pub const EVENT_OUTPUT: &str = "pty-output";
 /// 疑似端末の中のプロセスが終了したことを, フロントエンドに知らせるイベントの名前. ペイロードは [`PtyExit`].
 pub const EVENT_EXIT: &str = "pty-exit";
 
+/// ログの記録が, 書けずに止まったことを知らせるイベントの名前. ペイロードは [`LogFailed`].
+pub const EVENT_LOG_FAILED: &str = "log-failed";
+
+/// [`EVENT_LOG_FAILED`] のペイロード.
+#[derive(Clone, Serialize)]
+pub struct LogFailed {
+    /// 記録していた疑似端末の ID.
+    pub id: u32,
+    /// 書けなかった理由.
+    pub message: String,
+}
+
 /// [`EVENT_OUTPUT`] のペイロード.
 #[derive(Clone, Serialize)]
 pub struct PtyOutput {
@@ -42,7 +54,7 @@ pub fn list_shells() -> Vec<ShellChoice> {
 
 /// シェルを疑似端末の中で起動します. 同じ ID の疑似端末が起動していれば, 終了させて置き換えます.
 ///
-/// 出力は [`EVENT_OUTPUT`], 終了は [`EVENT_EXIT`] のイベントで知らせます.
+/// 出力は [`EVENT_OUTPUT`], 終了は [`EVENT_EXIT`], ログを書けなかったことは [`EVENT_LOG_FAILED`] のイベントで知らせます.
 ///
 /// # Arguments
 ///
@@ -89,7 +101,9 @@ pub fn start_pty<R: Runtime>(
         cols,
         move |text| {
             if let Some(logs) = output_app.try_state::<LogState>() {
-                logs.record(id, &text);
+                if let Some(message) = logs.record(id, &text) {
+                    let _ = output_app.emit(EVENT_LOG_FAILED, LogFailed { id, message });
+                }
             }
             // 画面 (ウィンドウ) が閉じたあとの送信の失敗は, 捨てて構わない
             let _ = output_app.emit(EVENT_OUTPUT, PtyOutput { id, data: text });
