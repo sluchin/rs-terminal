@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
   type ReactElement,
 } from "react";
@@ -10,8 +11,9 @@ import log from "loglevel";
 import AboutDialog from "@/components/AboutDialog";
 import AppMenu from "@/components/AppMenu";
 import PaneTree from "@/components/PaneTree";
-import PasteHistoryDialog from "@/components/PasteHistoryDialog";
 import UpdateNotice from "@/components/UpdateNotice";
+import WindowControls from "@/components/WindowControls";
+import { useFrameless } from "@/useFrameless";
 import TabBar from "@/components/TabBar";
 import { ConfigContext } from "@/configContext";
 import { defaultLogName } from "@/logFile";
@@ -30,21 +32,18 @@ import {
   type Tab,
 } from "@/layout";
 import {
-  addPasteHistory,
   chooseLogFile,
-  clearPasteHistory,
+  importPasteHistory,
+  onHistoryPaste,
+  openHistoryWindow,
   getAppInfo,
   isLogging,
   listShells,
   loadConfig,
-  loadPasteHistory,
   newWindow,
   onAboutRequested,
-  pasteRecording,
-  setPasteRecording,
   quitApp,
   readClipboard,
-  removePasteHistory,
   startLog,
   stopLog,
   type AppInfo,
@@ -72,6 +71,7 @@ export default function App(): ReactElement | null {
   );
   const [loaded, setLoaded] = useState<ConfigResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const frameless = useFrameless();
   // 閉じたメッセージ. 別のメッセージになったら, また表示する.
   const [dismissed, setDismissed] = useState<string | null>(null);
   // 新しいタブで選べるシェル (右クリックのメニュー). 取れなくても, 既定のシェルで使える.
@@ -89,42 +89,25 @@ export default function App(): ReactElement | null {
   // 「〜について」のダイアログに出す, アプリの名前とバージョン. null なら, ダイアログを出さない.
   const [about, setAbout] = useState<AppInfo | null>(null);
 
-  // 貼り付けの履歴のダイアログに出す文字列. null なら, ダイアログを出さない.
-  const [history, setHistory] = useState<readonly string[] | null>(null);
-
-  // 貼り付けを記録するかどうか (履歴のダイアログのチェック).
-  const [recording, setRecording] = useState(true);
-
   const savePasteHistory = loaded?.config.savePasteHistory ?? true;
-  // 履歴を読んで, 文字列があれば足してから, ダイアログに出す.
-  const refreshHistory = useCallback(
-    async (text: string | null): Promise<void> => {
-      if (text !== null) {
-        await addPasteHistory(text, savePasteHistory).catch((e) =>
-          log.error("add_paste_history failed", e),
-        );
-      }
-      await loadPasteHistory(savePasteHistory)
-        .then(setHistory)
-        .catch((e) => log.error("load_paste_history failed", e));
-    },
-    [savePasteHistory],
-  );
 
-  // 記録するかどうかを読んで, ダイアログを出す.
+  // ほかのアプリでコピーした文字列を, 履歴に入れる.
+  useEffect(() => {
+    const onFocus = (): void => {
+      // 空や, 文字でないクリップボードは, 読めない
+      readClipboard()
+        .then((text) => importPasteHistory(text, savePasteHistory))
+        .catch((e) => log.debug("import clipboard failed", e));
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [savePasteHistory]);
+
   const showHistory = useCallback((): void => {
-    pasteRecording()
-      .then(setRecording)
-      .catch((e) => log.error("paste_recording failed", e))
-      .then(() => refreshHistory(null));
-  }, [refreshHistory]);
-
-  // 記録するかどうかを変える.
-  const changeRecording = (next: boolean): void => {
-    setPasteRecording(next)
-      .then(() => setRecording(next))
-      .catch((e) => log.error("set_paste_recording failed", e));
-  };
+    openHistoryWindow(t("Clipboard history")).catch((e) =>
+      log.error("open_history failed", e),
+    );
+  }, []);
 
   // 名前とバージョンを読んで, 「〜について」のダイアログを出す.
   const showAbout = useCallback((): void => {
@@ -177,14 +160,31 @@ export default function App(): ReactElement | null {
       .catch((e) => log.error("list_shells failed", e));
   }, []);
 
+  // 履歴のウィンドウで選んだ文字列を, 選んでいる画面へ貼る.
+  const pasteActive = useRef<(text: string) => void>(null);
+  useEffect(() => {
+    pasteActive.current = (text) => {
+      const tab = state.tabs.find((t) => t.id === state.activeTabId) as Tab;
+      registry.get(tab.activePane)?.pasteText(text);
+    };
+  }, [state, registry]);
+  useEffect(() => {
+    const unlisten = onHistoryPaste((text) =>
+      // 上の effect で, 先に入れてある
+      (pasteActive.current as (text: string) => void)(text),
+    );
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
   const keymap = useMemo(
     () => (loaded === null ? null : buildKeymap(loaded.config.keybindings)),
     [loaded],
   );
 
   useEffect(() => {
-    // 履歴を開いているあいだは, 後ろの画面を操作しない.
-    if (keymap === null || history !== null) return;
+    if (keymap === null) return;
     // 端末 (xterm.js) より先に受け取り, 割り当てたキーは端末へ渡さない.
     const onKeyDown = (event: KeyboardEvent): void => {
       const action = shortcutAction(event, keymap);
@@ -204,7 +204,7 @@ export default function App(): ReactElement | null {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [keymap, state, registry, history, showHistory]);
+  }, [keymap, state, registry, showHistory]);
 
   /**
    * 画面のシェルが終わったとき. 最後の 1 つなら, ウィンドウごと終了して, それ以外は, その画面を閉じる.
@@ -228,12 +228,6 @@ export default function App(): ReactElement | null {
   /** タブの選んでいる画面の ID. */
   const paneOf = (tabId: number): number =>
     (state.tabs.find((t) => t.id === tabId) as Tab).activePane;
-
-  /** 履歴のダイアログを閉じて, 端末に戻る. */
-  const closeHistory = (): void => {
-    setHistory(null);
-    registry.get(activePaneId())?.focus();
-  };
 
   /** 選んでいる画面が, 出力を記録中かを調べ直す (メニューを開くとき). */
   const refreshLogging = (): void => {
@@ -283,7 +277,10 @@ export default function App(): ReactElement | null {
   return (
     <ConfigContext.Provider value={loaded.config}>
       <PaneRegistryContext.Provider value={registry}>
-        <main className="app" style={{ background: loaded.config.background }}>
+        <main
+          className={frameless ? "app app-frameless" : "app"}
+          style={{ background: loaded.config.background }}
+        >
           {messages.length > 0 && dismissed !== messageKey && (
             <div role="alert" className="config-error">
               <div>
@@ -312,9 +309,11 @@ export default function App(): ReactElement | null {
               id: tab.id,
               name: tab.name,
               title: titles[tab.activePane],
+              pinned: tab.pinned,
             }))}
             activeId={state.activeTabId}
             onSelect={(tabId) => dispatch({ type: "selectTab", tabId })}
+            onTogglePin={(tabId) => dispatch({ type: "togglePin", tabId })}
             onPaneAction={(tabId, action) => {
               dispatch({ type: "selectTab", tabId });
               const handle = registry.get(paneOf(tabId));
@@ -329,6 +328,7 @@ export default function App(): ReactElement | null {
               find: shortcutLabel(loaded.config.keybindings.find),
               copy: shortcutLabel(loaded.config.keybindings.copy),
               paste: shortcutLabel(loaded.config.keybindings.paste),
+              selectAll: shortcutLabel(loaded.config.keybindings.selectAll),
             }}
             onClose={(tabId) => dispatch({ type: "closeTab", tabId })}
             onRename={(tabId, name) =>
@@ -344,17 +344,20 @@ export default function App(): ReactElement | null {
               dispatch({ type: "moveTab", tabId, toIndex })
             }
             trailing={
-              <AppMenu
-                onNewTab={() => dispatch({ type: "newTab" })}
-                onHistory={showHistory}
-                onNewWindow={() =>
-                  newWindow().catch((e) => log.error("new window failed", e))
-                }
-                onToggleLog={toggleLog}
-                logging={logging}
-                onOpen={refreshLogging}
-                onAbout={showAbout}
-              />
+              <>
+                <AppMenu
+                  onNewTab={() => dispatch({ type: "newTab" })}
+                  onHistory={showHistory}
+                  onNewWindow={() =>
+                    newWindow().catch((e) => log.error("new window failed", e))
+                  }
+                  onToggleLog={toggleLog}
+                  logging={logging}
+                  onOpen={refreshLogging}
+                  onAbout={showAbout}
+                />
+                {frameless && <WindowControls />}
+              </>
             }
           />
           <div className="tab-panels">
@@ -384,34 +387,6 @@ export default function App(): ReactElement | null {
               </div>
             ))}
           </div>
-          {history !== null && (
-            <PasteHistoryDialog
-              entries={history}
-              defaults={loaded.config.pasteHistoryDefaults}
-              recording={recording}
-              onRecord={changeRecording}
-              onAdd={(text) => void refreshHistory(text)}
-              readClipboard={readClipboard}
-              onRemove={(texts) => {
-                removePasteHistory(texts, savePasteHistory)
-                  .then(() => refreshHistory(null))
-                  .catch((e) => log.error("remove_paste_history failed", e));
-              }}
-              isPasteKey={(event) =>
-                shortcutAction(event, keymap)?.type === "paste"
-              }
-              onSelect={(text) => {
-                setHistory(null);
-                registry.get(activePaneId())?.pasteText(text);
-              }}
-              onClear={() => {
-                clearPasteHistory()
-                  .then(() => setHistory([]))
-                  .catch((e) => log.error("clear_paste_history failed", e));
-              }}
-              onClose={closeHistory}
-            />
-          )}
           {about !== null && (
             <AboutDialog info={about} onClose={() => setAbout(null)} />
           )}

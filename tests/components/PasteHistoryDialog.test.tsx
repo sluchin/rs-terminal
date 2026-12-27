@@ -68,7 +68,7 @@ describe("PasteHistoryDialog", () => {
   it("記録するかどうかを切り替える", () => {
     const { onRecord } = setup();
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "貼り付けを記録する" }),
+      screen.getByRole("checkbox", { name: "クリップボードを記録する" }),
     );
     expect(onRecord).toHaveBeenCalledWith(false);
   });

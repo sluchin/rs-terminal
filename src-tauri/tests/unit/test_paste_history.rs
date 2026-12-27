@@ -127,3 +127,20 @@ fn test_record_follows_the_saved_setting() {
     nowhere.set_recording(false).expect("off");
     assert!(!nowhere.recording());
 }
+
+#[test]
+fn does_not_import_removed_or_skipped_texts() {
+    let history = PasteHistory::new(None);
+    history.import("a", false).unwrap();
+    history.remove(&["a".to_string()], false).unwrap();
+    history.skip("b");
+    history.import("a", false).unwrap();
+    history.import("b", false).unwrap();
+    assert!(history.list(false).is_empty());
+    // 利用者が足せば, また取り込む
+    history.add("a", false).unwrap();
+    assert_eq!(history.list(false), ["a"]);
+    history.clear().unwrap();
+    history.import("a", false).unwrap();
+    assert!(history.list(false).is_empty());
+}

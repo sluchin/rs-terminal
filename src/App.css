@@ -60,6 +60,11 @@ body,
   font: inherit;
 }
 
+.tab-pin {
+  padding: 6px 8px;
+  font-size: 0.85em;
+}
+
 .tab-close {
   padding: 6px 8px;
   opacity: 0.6;
@@ -409,4 +414,116 @@ body,
 .about.paste-history li button {
   flex: 1;
   min-width: 0;
+}
+
+/* 履歴のウィンドウは, ダイアログをウィンドウいっぱいに出す. */
+.history-window .about-backdrop {
+  background: #101218;
+}
+
+.history-window .about.paste-history {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border: none;
+}
+
+.history-window .paste-history h2 {
+  display: none;
+}
+
+.history-window .paste-history-list {
+  flex: 1;
+  max-height: none;
+}
+
+.history-window {
+  height: 100%;
+}
+
+/* OS の枠が無いウィンドウ (Linux). 輪郭を描き, タブの列の右端にボタンを置く. */
+.app-frameless,
+.history-frameless {
+  box-sizing: border-box;
+  border: 1px solid #505050;
+}
+
+.app-frameless .tab-bar {
+  min-width: 0;
+  user-select: none;
+}
+
+.app-frameless .tab {
+  min-width: 0;
+}
+
+/* タブが多くても, ウィンドウをつかめる幅を残す. */
+.app-frameless .tab-trailing {
+  flex-shrink: 0;
+  padding-left: 40px;
+}
+
+.window-controls {
+  display: flex;
+}
+
+.window-controls button,
+.history-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  background: none;
+  border: none;
+  color: #e6e6e6;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.window-controls button:hover,
+.history-header button:hover {
+  background: #505050;
+}
+
+.window-minimize {
+  width: 9px;
+  height: 1px;
+  margin-top: 8px;
+  background: currentColor;
+}
+
+.window-maximize {
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+}
+
+.history-frameless {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  min-height: 28px;
+  background: #101218;
+  color: #e6e6e6;
+  user-select: none;
+}
+
+.history-header span {
+  flex: 1;
+  align-self: center;
+  padding-left: 8px;
+}
+
+.history-frameless .about-backdrop {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }

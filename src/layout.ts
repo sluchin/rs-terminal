@@ -29,6 +29,8 @@ export interface Tab {
   root: PaneNode;
   /** 手で付けた名前. 無ければ, 端末のタイトル (無ければ「ターミナル」) を出す. */
   name?: string;
+  /** ピン留めしたか. ピン留めしたタブは, 左端に並べる. */
+  pinned?: boolean;
   /** キー入力を受ける画面 (葉) の ID. */
   activePane: number;
 }
@@ -48,6 +50,7 @@ export type LayoutAction =
   | { type: "renameTab"; tabId: number; name: string }
   | { type: "closeRightTabs"; tabId: number }
   | { type: "closeOtherTabs"; tabId: number }
+  | { type: "togglePin"; tabId: number }
   | { type: "selectTab"; tabId: number }
   | { type: "cycleTab"; delta: number }
   | { type: "moveTab"; tabId: number; toIndex: number }
@@ -254,8 +257,14 @@ function keepTabs(
  * @returns 動かしたあとの状態. 位置が変わらないときは, 同じ状態.
  */
 function moveTabAt(state: LayoutState, from: number, to: number): LayoutState {
-  const target = Math.min(Math.max(to, 0), state.tabs.length - 1);
-  if (from < 0 || from === target) return state;
+  if (from < 0) return state;
+  // ピン留めしたタブと, ほかのタブは, 混ぜない
+  const pinned = state.tabs.filter((tab) => tab.pinned).length;
+  const [first, last] = state.tabs[from].pinned
+    ? [0, pinned - 1]
+    : [pinned, state.tabs.length - 1];
+  const target = Math.min(Math.max(to, first), last);
+  if (from === target) return state;
   const tabs = [...state.tabs];
   const [moved] = tabs.splice(from, 1);
   tabs.splice(target, 0, moved);
@@ -302,7 +311,20 @@ export function layoutReducer(
     }
     case "closeOtherTabs": {
       const index = state.tabs.findIndex((tab) => tab.id === action.tabId);
-      return keepTabs(state, index, (position) => position === index);
+      return keepTabs(
+        state,
+        index,
+        (position) => position === index || !!state.tabs[position].pinned,
+      );
+    }
+    case "togglePin": {
+      const tab = state.tabs.find((t) => t.id === action.tabId);
+      if (tab === undefined) return state;
+      // 留めたら留めたタブの末尾へ, 外したら残りのタブの先頭へ移す
+      const others = state.tabs.filter((t) => t !== tab);
+      const at = others.filter((t) => t.pinned).length;
+      others.splice(at, 0, { ...tab, pinned: !tab.pinned });
+      return { ...state, tabs: others };
     }
     case "selectTab":
       return state.tabs.some((tab) => tab.id === action.tabId)

@@ -19,11 +19,22 @@ const {
   save: vi.fn(),
   writeText: vi.fn(),
 }));
+const { emit, emitTo } = vi.hoisted(() => ({
+  emit: vi.fn(),
+  emitTo: vi.fn(),
+}));
 vi.mock("@tauri-apps/api/app", () => ({ getName, getVersion }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("@tauri-apps/api/event", () => ({ listen }));
+vi.mock("@tauri-apps/api/event", () => ({ emit, emitTo, listen }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ close, label: "w2", listen }),
+  getCurrentWindow: () => ({
+    close,
+    label: "w2",
+    listen,
+    isDecorated: () => Promise.resolve(false),
+    minimize: () => Promise.resolve("minimized"),
+    toggleMaximize: () => Promise.resolve("maximized"),
+  }),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save }));
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
@@ -44,6 +55,15 @@ import {
   removePasteHistory,
   recordPasteHistory,
   pasteRecording,
+  openHistoryWindow,
+  importPasteHistory,
+  skipPasteHistory,
+  onHistoryChanged,
+  onHistoryPaste,
+  pasteToWindow,
+  isDecorated,
+  minimizeWindow,
+  toggleMaximizeWindow,
   setPasteRecording,
   newWindow,
   windowLabel,
@@ -75,6 +95,40 @@ describe("tauriApi", () => {
     expect(invoke).toHaveBeenCalledWith("log_frontend_message", { entries });
   });
 
+  it("履歴のウィンドウを開き、取り込みと除外をする", async () => {
+    await openHistoryWindow("t");
+    expect(invoke).toHaveBeenCalledWith("open_history", { title: "t" });
+    await importPasteHistory("a", true);
+    expect(invoke).toHaveBeenCalledWith("import_paste_history", {
+      text: "a",
+      save: true,
+    });
+    expect(emit).toHaveBeenCalledWith("paste-history-changed");
+    await skipPasteHistory("b");
+    expect(invoke).toHaveBeenCalledWith("skip_paste_history", { text: "b" });
+  });
+
+  it("履歴のウィンドウと、イベントでやり取りする", async () => {
+    listen.mockImplementation((_, handler) => {
+      handler({ payload: "text" });
+      return Promise.resolve(() => {});
+    });
+    const changed = vi.fn();
+    const pasted = vi.fn();
+    await onHistoryChanged(changed);
+    await onHistoryPaste(pasted);
+    expect(changed).toHaveBeenCalledWith();
+    expect(pasted).toHaveBeenCalledWith("text");
+    await pasteToWindow("w2", "x");
+    expect(emitTo).toHaveBeenCalledWith("w2", "history-paste", "x");
+  });
+
+  it("ウィンドウの枠の有無と、最小化、最大化は、現在のウィンドウに頼む", async () => {
+    expect(await isDecorated()).toBe(false);
+    await expect(minimizeWindow()).resolves.toBe("minimized");
+    await expect(toggleMaximizeWindow()).resolves.toBe("maximized");
+  });
+
   it("quitApp はウィンドウを閉じる", async () => {
     close.mockResolvedValue(undefined);
     await quitApp();
@@ -99,7 +153,7 @@ describe("tauriApi", () => {
     expect(invoke).toHaveBeenCalledWith("load_config");
   });
 
-  it("貼り付けの履歴は、バックエンドのコマンドで読み書きする", async () => {
+  it("クリップボードの履歴は、バックエンドのコマンドで読み書きする", async () => {
     invoke.mockResolvedValue(["a"]);
     expect(await loadPasteHistory(true)).toEqual(["a"]);
     expect(invoke).toHaveBeenCalledWith("load_paste_history", { save: true });

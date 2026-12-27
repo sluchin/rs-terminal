@@ -33,6 +33,11 @@ import {
 import "@xterm/xterm/css/xterm.css";
 import { t, translateMessage } from "@/i18n";
 
+/** これより大きく動かしたら, ドラッグとみなす (px). */
+const DRAG_DISTANCE = 4;
+/** アプリがクリップボードへコピーするのを待つ時間 (ミリ秒). */
+const APP_COPY_DELAY = 300;
+
 /**
  * 「リセット」で端末に与える指示. 順に, スクロールする範囲 (カーソルの位置は保つ), 文字集合,
  * 色と属性, カーソルの表示, マウスとフォーカスの通知, 貼り付けの囲み, 矢印とテンキー, 原点, 挿入,
@@ -177,13 +182,34 @@ export default function TerminalView({
     container.addEventListener("mousedown", keepRightButton, true);
     // 選んで放したらコピーする. 検索も一致した所を選ぶので, 選択の変化ではなく, マウスの操作で決める.
     // 端末の外で放すこともあるので, 放すほうは window で受ける (xterm.js が選択を確定したあとになる).
-    let selecting = false;
+    let selecting: { x: number; y: number } | null = null;
+    let reading: number | undefined;
     const startSelecting = (event: globalThis.MouseEvent): void => {
-      if (event.button === 0) selecting = true;
+      if (event.button === 0)
+        selecting = { x: event.clientX, y: event.clientY };
+    };
+    // マウスを使うアプリ (Claude Code など) は, 自分で選んで, クリップボードへ直接コピーする.
+    // ドラッグかダブルクリックのあと, コピーが済むのを待って読み, 履歴に入れる.
+    const rememberAppCopy = (
+      from: { x: number; y: number },
+      event: globalThis.MouseEvent,
+    ): void => {
+      if (terminal.modes.mouseTrackingMode === "none") return;
+      if (terminal.getSelection() !== "") return;
+      const moved = Math.hypot(event.clientX - from.x, event.clientY - from.y);
+      if (moved < DRAG_DISTANCE && event.detail < 2) return;
+      window.clearTimeout(reading);
+      reading = window.setTimeout(() => {
+        readClipboard()
+          .then(remember)
+          .catch((e) => log.debug("read clipboard failed", e));
+      }, APP_COPY_DELAY);
     };
     const copySelected = (event: globalThis.MouseEvent): void => {
-      if (!selecting || event.button !== 0) return;
-      selecting = false;
+      if (selecting === null || event.button !== 0) return;
+      const from = selecting;
+      selecting = null;
+      rememberAppCopy(from, event);
       if (!configRef.current.copyOnSelect) return;
       // リンクを開くダブルクリックは, 単語を選んでも, コピーしない.
       if (event.detail === 2 && linkRef.current !== null) return;
@@ -212,6 +238,7 @@ export default function TerminalView({
         const text = terminal.getSelection();
         if (text === "") return;
         await writeClipboard(text);
+        remember(text);
       },
       paste: async () => {
         const text = await readClipboard();
@@ -308,6 +335,7 @@ export default function TerminalView({
       container.removeEventListener("mousedown", keepRightButton, true);
       container.removeEventListener("mousedown", startSelecting, true);
       window.removeEventListener("mouseup", copySelected);
+      window.clearTimeout(reading);
       leave();
       removeWorkaround();
       monitor.dispose();

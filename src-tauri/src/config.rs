@@ -42,8 +42,10 @@ pub struct Keybindings {
     pub copy: String,
     /// クリップボードの文字列を, いまの画面へ貼り付ける.
     pub paste: String,
-    /// 貼り付けの履歴を開く.
+    /// クリップボードの履歴を開く.
     pub paste_history: String,
+    /// 全ての文字を選ぶ.
+    pub select_all: String,
 }
 
 impl Default for Keybindings {
@@ -61,6 +63,7 @@ impl Default for Keybindings {
             copy: "Mod+Shift+C".to_string(),
             paste: "Mod+Shift+V".to_string(),
             paste_history: "Mod+Shift+H".to_string(),
+            select_all: "Mod+Shift+A".to_string(),
         }
     }
 }
@@ -97,9 +100,9 @@ pub struct Config {
     pub copy_on_select: bool,
     /// 端末の右クリックで貼り付けるか. false なら, 右ボタンはアプリ (マウスを使うもの) に渡す.
     pub right_click_paste: bool,
-    /// 貼り付けの履歴を, ファイルに保存するか.
+    /// クリップボードの履歴を, ファイルに保存するか.
     pub save_paste_history: bool,
-    /// 貼り付けの履歴のダイアログに, いつも出す定型の文字列.
+    /// クリップボードの履歴のダイアログに, いつも出す定型の文字列.
     pub paste_history_defaults: Vec<String>,
     /// IME の確定で文字が 2 回送られる不具合を避ける対応を使うか. ライブラリの更新で直ったかを確かめるときに, false にする.
     pub ime_workaround: bool,

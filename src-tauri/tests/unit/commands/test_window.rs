@@ -28,3 +28,8 @@ fn test_capability_covers_the_new_window_labels() {
     assert!(capabilities.contains("\"main\""));
     assert!(capabilities.contains("\"w*\""));
 }
+
+#[test]
+fn names_the_history_window_after_its_owner() {
+    assert_eq!(history_label("w2"), "history-w2");
+}

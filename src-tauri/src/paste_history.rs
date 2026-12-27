@@ -1,10 +1,11 @@
-//! 貼り付けの履歴.
+//! クリップボードの履歴.
 //!
 //! 保存先は, 設定ディレクトリの `rsterminal/paste_history.json` (文字列の配列. 新しい順) です.
 //! パスワードなども残りうるので, 利用者だけが読める権限 (Unix) で書きます.
 //! 設定の `savePasteHistory` が false なら, メモリーだけに持ち, ファイルは消します.
 //! 全ウィンドウで 1 つの履歴を使います. ファイルは操作のたびに読み直すので, 別に起動したアプリの追加も消しません.
 
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,6 +24,8 @@ pub struct PasteHistory {
     memory: Mutex<Vec<String>>,
     /// ファイルが無いときの, 記録を止めているかどうか.
     paused: AtomicBool,
+    /// 消した文字列. クリップボードに残っていても, 自動では入れ直さない.
+    removed: Mutex<HashSet<String>>,
 }
 
 impl PasteHistory {
@@ -36,6 +39,7 @@ impl PasteHistory {
             path,
             memory: Mutex::new(Vec::new()),
             paused: AtomicBool::new(false),
+            removed: Mutex::default(),
         }
     }
 
@@ -62,7 +66,7 @@ impl PasteHistory {
         self.current(&memory, save)
     }
 
-    /// 貼り付けを記録するかどうかを返します.
+    /// クリップボードを記録するかどうかを返します.
     pub fn recording(&self) -> bool {
         match &self.path {
             Some(path) => !marker(path).exists(),
@@ -70,7 +74,7 @@ impl PasteHistory {
         }
     }
 
-    /// 貼り付けを記録するかどうかを変えます. 次の起動でも, 同じです.
+    /// クリップボードを記録するかどうかを変えます. 次の起動でも, 同じです.
     ///
     /// # Errors
     ///
@@ -97,6 +101,25 @@ impl PasteHistory {
         }
     }
 
+    /// ほかのアプリがクリップボードに入れた文字列を足します.
+    /// 記録を止めているときと, 消した文字列 ([`Self::skip`] を含む) は, 足しません.
+    ///
+    /// # Errors
+    ///
+    /// ファイルを書けないとき.
+    pub fn import(&self, text: &str, save: bool) -> Result<(), String> {
+        if self.removed().contains(text) {
+            Ok(())
+        } else {
+            self.record(text, save)
+        }
+    }
+
+    /// この文字列を, [`Self::import`] で足さないようにします.
+    pub fn skip(&self, text: &str) {
+        self.removed().insert(text.to_string());
+    }
+
     /// 文字列を, 履歴の先頭に入れます. 同じ文字列があれば, 先頭へ移します.
     /// 空白だけの文字列と, [`MAX_LENGTH`] より長い文字列は, 入れません.
     ///
@@ -112,6 +135,7 @@ impl PasteHistory {
         if text.trim().is_empty() || text.chars().count() > MAX_LENGTH {
             return Ok(());
         }
+        self.removed().remove(text);
         let mut memory = self.lock();
         let mut entries = self.current(&memory, save);
         entries.retain(|entry| entry != text);
@@ -131,6 +155,7 @@ impl PasteHistory {
     ///
     /// 保存に失敗したら, その理由.
     pub fn remove(&self, texts: &[String], save: bool) -> Result<(), String> {
+        self.removed().extend(texts.iter().cloned());
         let mut memory = self.lock();
         let mut entries = self.current(&memory, save);
         entries.retain(|entry| !texts.contains(entry));
@@ -144,7 +169,9 @@ impl PasteHistory {
     /// ファイルを消せなければ, その理由.
     pub fn clear(&self) -> Result<(), String> {
         let mut memory = self.lock();
-        memory.clear();
+        // メモリーとファイルの, どちらの文字列も, 自動では入れ直さない
+        self.removed().extend(self.current(&memory, true));
+        self.removed().extend(memory.drain(..));
         self.path.as_deref().map_or(Ok(()), remove)
     }
 
@@ -162,6 +189,10 @@ impl PasteHistory {
                 path.as_deref().map_or(Ok(()), remove)
             }
         }
+    }
+
+    fn removed(&self) -> MutexGuard<'_, HashSet<String>> {
+        self.removed.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<String>> {
@@ -213,14 +244,19 @@ fn write(path: &Path, entries: &[String]) -> Result<(), String> {
         options.open(&temporary)?.write_all(json.as_bytes())?;
         std::fs::rename(&temporary, path)
     };
-    run().map_err(|e| format!("Could not save the paste history ({}): {e}", path.display()))
+    run().map_err(|e| {
+        format!(
+            "Could not save the clipboard history ({}): {e}",
+            path.display()
+        )
+    })
 }
 
 /// ファイルを消します. 無ければ, 何もしません.
 fn remove(path: &Path) -> Result<(), String> {
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!(
-            "Could not remove the paste history ({}): {e}",
+            "Could not remove the clipboard history ({}): {e}",
             path.display()
         )),
         _ => Ok(()),

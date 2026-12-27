@@ -443,3 +443,29 @@ describe("layoutReducer", () => {
     );
   });
 });
+
+describe("ピン留め", () => {
+  const three = () => {
+    let state = createLayoutState();
+    state = layoutReducer(state, { type: "newTab" });
+    return layoutReducer(state, { type: "newTab" });
+  };
+  const ids = (state: LayoutState) => state.tabs.map((tab) => tab.id);
+
+  it("留めたタブは左端に並び、ほかのタブと混ざらず、他を閉じても残る", () => {
+    let state = three();
+    const [a, b, c] = ids(state);
+    state = layoutReducer(state, { type: "togglePin", tabId: c });
+    state = layoutReducer(state, { type: "togglePin", tabId: b });
+    expect(ids(state)).toEqual([c, b, a]);
+    state = layoutReducer(state, { type: "moveTab", tabId: c, toIndex: 2 });
+    expect(ids(state)).toEqual([b, c, a]);
+    state = layoutReducer(state, { type: "moveTab", tabId: a, toIndex: 0 });
+    expect(ids(state)).toEqual([b, c, a]);
+    state = layoutReducer(state, { type: "closeOtherTabs", tabId: b });
+    expect(ids(state)).toEqual([b, c]);
+    state = layoutReducer(state, { type: "togglePin", tabId: b });
+    expect(ids(state)).toEqual([c, b]);
+    expect(layoutReducer(state, { type: "togglePin", tabId: 999 })).toBe(state);
+  });
+});

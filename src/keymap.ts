@@ -3,9 +3,9 @@ import type { Keybindings } from "@/services/tauriApi";
 import { t } from "@/i18n";
 
 /** 選んでいる画面 (端末) に届ける操作. レイアウトの状態は変えない. */
-export type PaneCommand = { type: "find" | "copy" | "paste" };
+export type PaneCommand = { type: "find" | "copy" | "paste" | "selectAll" };
 
-/** 貼り付けの履歴を開く操作. */
+/** クリップボードの履歴を開く操作. */
 export type HistoryCommand = { type: "pasteHistory" };
 
 /** キーで呼べる操作. レイアウトを変える操作, 画面に届ける操作, 履歴を開く操作. */
@@ -18,9 +18,7 @@ export type AppAction = LayoutAction | PaneCommand | HistoryCommand;
  * @returns 画面に届ける操作なら `true`.
  */
 export function isPaneCommand(action: AppAction): action is PaneCommand {
-  return (
-    action.type === "find" || action.type === "copy" || action.type === "paste"
-  );
+  return ["find", "copy", "paste", "selectAll"].includes(action.type);
 }
 
 /** キーを割り当てられる操作の名前. 設定ファイルの `keybindings` のキーと同じ. */
@@ -40,6 +38,7 @@ const ACTIONS: Array<[KeyAction, AppAction]> = [
   ["copy", { type: "copy" }],
   ["paste", { type: "paste" }],
   ["pasteHistory", { type: "pasteHistory" }],
+  ["selectAll", { type: "selectAll" }],
 ];
 
 /** キー名の別名と, `KeyboardEvent.code` の対応. 英字, 数字, F1 から F12 は, 別に扱う. */

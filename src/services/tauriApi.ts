@@ -7,7 +7,7 @@ import {
   type Keybindings_Serialize,
 } from "@/bindings";
 import { getName, getVersion } from "@tauri-apps/api/app";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { emit, emitTo, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -52,6 +52,25 @@ export async function logFrontendMessage(
  */
 export function quitApp(): Promise<void> {
   return getCurrentWindow().close();
+}
+
+/**
+ * OS がウィンドウの枠を描いているかを返す (Linux では描かないので, 画面がボタンを出す).
+ *
+ * @returns 枠があれば `true`.
+ */
+export function isDecorated(): Promise<boolean> {
+  return getCurrentWindow().isDecorated();
+}
+
+/** このウィンドウを最小化する. */
+export function minimizeWindow(): Promise<void> {
+  return getCurrentWindow().minimize();
+}
+
+/** このウィンドウを最大化する. 最大化していれば, 元に戻す. */
+export function toggleMaximizeWindow(): Promise<void> {
+  return getCurrentWindow().toggleMaximize();
 }
 
 /**
@@ -268,7 +287,7 @@ export function onPtyExit(
 }
 
 /**
- * 貼り付けの履歴を読む.
+ * クリップボードの履歴を読む.
  *
  * @param save - ファイルに保存するか (設定の `savePasteHistory`).
  * @returns 新しい順の文字列.
@@ -278,7 +297,7 @@ export function loadPasteHistory(save: boolean): Promise<string[]> {
 }
 
 /**
- * 文字列を, 貼り付けの履歴に入れる.
+ * 文字列を, クリップボードの履歴に入れる.
  *
  * @param text - 入れる文字列.
  * @param save - ファイルに保存するか (設定の `savePasteHistory`).
@@ -290,13 +309,13 @@ export async function addPasteHistory(
   await commands.addPasteHistory(text, save);
 }
 
-/** 貼り付けの履歴を消す. */
+/** クリップボードの履歴を消す. */
 export async function clearPasteHistory(): Promise<void> {
   await commands.clearPasteHistory();
 }
 
 /**
- * 指定した文字列だけを, 貼り付けの履歴から消す.
+ * 指定した文字列だけを, クリップボードの履歴から消す.
  *
  * @param texts - 消す文字列.
  * @param save - ファイルに保存するか (設定の `savePasteHistory`).
@@ -319,10 +338,11 @@ export async function recordPasteHistory(
   save: boolean,
 ): Promise<void> {
   await commands.recordPasteHistory(text, save);
+  await emit(HISTORY_CHANGED);
 }
 
 /**
- * 貼り付けを記録するかを読む.
+ * クリップボードを記録するかを読む.
  *
  * @returns 記録するなら true.
  */
@@ -331,10 +351,85 @@ export function pasteRecording(): Promise<boolean> {
 }
 
 /**
- * 貼り付けを記録するかを変える.
+ * クリップボードを記録するかを変える.
  *
  * @param recording - 記録するかどうか.
  */
 export async function setPasteRecording(recording: boolean): Promise<void> {
   await commands.setPasteRecording(recording);
+}
+
+/** 履歴が変わったことを知らせるイベント. */
+const HISTORY_CHANGED = "paste-history-changed";
+/** 履歴のウィンドウで選んだ文字列を, 貼り付ける先へ送るイベント. */
+const HISTORY_PASTE = "history-paste";
+
+/**
+ * クリップボードの履歴のウィンドウを開く. 開いていれば, 前に出す.
+ *
+ * @param title - ウィンドウのタイトル.
+ */
+export async function openHistoryWindow(title: string): Promise<void> {
+  await commands.openHistory(title);
+}
+
+/**
+ * ほかのアプリがクリップボードに入れた文字列を, 履歴に入れる.
+ * 記録を止めているときと, 消した文字列は, 入らない.
+ *
+ * @param text - 文字列.
+ * @param save - ファイルに保存するか (設定の `savePasteHistory`).
+ */
+export async function importPasteHistory(
+  text: string,
+  save: boolean,
+): Promise<void> {
+  await commands.importPasteHistory(text, save);
+  await emit(HISTORY_CHANGED);
+}
+
+/**
+ * 文字列を, 自動では履歴に入れないようにする.
+ *
+ * @param text - 文字列.
+ */
+export async function skipPasteHistory(text: string): Promise<void> {
+  await commands.skipPasteHistory(text);
+}
+
+/**
+ * 履歴が変わったら呼ぶ処理を登録する.
+ *
+ * @param handler - 処理.
+ * @returns 登録を外す関数.
+ */
+export function onHistoryChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen(HISTORY_CHANGED, () => handler());
+}
+
+/**
+ * 文字列を, 指定したウィンドウの端末に貼り付けるよう頼む.
+ *
+ * @param owner - ウィンドウの名前.
+ * @param text - 文字列.
+ */
+export async function pasteToWindow(
+  owner: string,
+  text: string,
+): Promise<void> {
+  await emitTo(owner, HISTORY_PASTE, text);
+}
+
+/**
+ * このウィンドウへの貼り付けを頼まれたら呼ぶ処理を登録する.
+ *
+ * @param handler - 貼り付ける文字列を受け取る処理.
+ * @returns 登録を外す関数.
+ */
+export function onHistoryPaste(
+  handler: (text: string) => void,
+): Promise<UnlistenFn> {
+  return getCurrentWindow().listen<string>(HISTORY_PASTE, (event) =>
+    handler(event.payload),
+  );
 }

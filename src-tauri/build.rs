@@ -24,6 +24,9 @@ const COMMANDS: &[&str] = &[
     "record_paste_history",
     "paste_recording",
     "set_paste_recording",
+    "import_paste_history",
+    "skip_paste_history",
+    "open_history",
 ];
 
 fn main() {

@@ -22,6 +22,7 @@ const DEFAULTS: Keybindings = {
   copy: "Mod+Shift+C",
   paste: "Mod+Shift+V",
   pasteHistory: "Mod+Shift+H",
+  selectAll: "Mod+Shift+A",
 };
 
 type Mods = Partial<{
@@ -102,13 +103,13 @@ describe("buildKeymap", () => {
   it("既定の割り当ては、すべて解釈できる", () => {
     const keymap = buildKeymap(DEFAULTS);
     expect(keymap.errors).toEqual([]);
-    expect(keymap.entries).toHaveLength(12);
+    expect(keymap.entries).toHaveLength(13);
   });
 
   it("空の文字列の割り当ては、外す (理由は出さない)", () => {
     const keymap = buildKeymap({ ...DEFAULTS, newTab: "" });
     expect(keymap.errors).toEqual([]);
-    expect(keymap.entries).toHaveLength(11);
+    expect(keymap.entries).toHaveLength(12);
     expect(
       shortcutAction(key("KeyT", { ctrlKey: true, shiftKey: true }), keymap),
     ).toBeNull();
@@ -116,7 +117,7 @@ describe("buildKeymap", () => {
 
   it("解釈できない割り当ては、外して、理由を返す", () => {
     const keymap = buildKeymap({ ...DEFAULTS, newTab: "Mod+Foo" });
-    expect(keymap.entries).toHaveLength(11);
+    expect(keymap.entries).toHaveLength(12);
     expect(keymap.errors).toEqual([
       "キーの割り当て newTab (Mod+Foo): キーの名前が分からない: Foo",
     ]);
@@ -124,7 +125,7 @@ describe("buildKeymap", () => {
 
   it("同じキーを別の操作に割り当てたら、あとの方を外して、理由を返す", () => {
     const keymap = buildKeymap({ ...DEFAULTS, closePane: "Mod+Shift+T" });
-    expect(keymap.entries).toHaveLength(11);
+    expect(keymap.entries).toHaveLength(12);
     expect(keymap.errors).toEqual([
       "キーの割り当て closePane (Mod+Shift+T): newTab と同じキー",
     ]);

@@ -10,6 +10,7 @@ describe("TabBar", () => {
       onClose: vi.fn(),
       onRename: vi.fn(),
       onPaneAction: vi.fn(),
+      onTogglePin: vi.fn(),
       hasSelection: () => true,
       shortcuts: {},
       onCloseOthers: vi.fn(),
@@ -69,6 +70,7 @@ describe("TabBar", () => {
       onClose: vi.fn(),
       onRename: vi.fn(),
       onPaneAction: vi.fn(),
+      onTogglePin: vi.fn(),
       hasSelection: () => true,
       shortcuts: {},
       onCloseOthers: vi.fn(),
@@ -169,6 +171,7 @@ describe("TabBar の右クリックのメニュー", () => {
         onClose={onClose}
         onRename={onRename}
         onPaneAction={onPaneAction}
+        onTogglePin={vi.fn()}
         hasSelection={(id) => id === 1}
         shortcuts={{ copy: "Ctrl+Shift+C" }}
         onCloseOthers={onCloseOthers}
@@ -193,13 +196,14 @@ describe("TabBar の右クリックのメニュー", () => {
       "選択解除",
       "リセット",
       "リセットしてクリア",
+      "タブをピン留め",
       "タイトルを設定",
       "他のタブを閉じる",
       "タブを閉じる",
       "cmd.exe で新しいタブ",
       "Git Bash で新しいタブ",
     ]);
-    fireEvent.click(items[11]);
+    fireEvent.click(items[12]);
     expect(onNewWithShell).toHaveBeenCalledWith("git-bash");
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -230,6 +234,7 @@ describe("TabBar の右クリックのメニュー", () => {
       "選択解除",
       "リセット",
       "リセットしてクリア",
+      "タブをピン留め",
       "タイトルを設定",
       "他のタブを閉じる",
       "タブを閉じる",
@@ -264,6 +269,7 @@ describe("TabBar の右クリックのメニュー", () => {
         onClose={vi.fn()}
         onRename={vi.fn()}
         onPaneAction={vi.fn()}
+        onTogglePin={vi.fn()}
         hasSelection={() => true}
         shortcuts={{}}
         onCloseOthers={vi.fn()}
@@ -306,6 +312,7 @@ describe("TabBar の右端", () => {
       onClose: vi.fn(),
       onRename: vi.fn(),
       onPaneAction: vi.fn(),
+      onTogglePin: vi.fn(),
       hasSelection: () => true,
       shortcuts: {},
       onCloseOthers: vi.fn(),
@@ -344,6 +351,7 @@ describe("TabBar の名前", () => {
         onClose={vi.fn()}
         onRename={onRename}
         onPaneAction={vi.fn()}
+        onTogglePin={vi.fn()}
         hasSelection={() => true}
         shortcuts={{}}
         onCloseOthers={vi.fn()}
@@ -432,5 +440,45 @@ describe("indexAt", () => {
 
   it("タブが無いときは、0 を返す", () => {
     expect(indexAt(10, [])).toBe(0);
+  });
+});
+
+describe("TabBar のピン留め", () => {
+  const show = (onTogglePin = vi.fn()) => {
+    render(
+      <TabBar
+        tabs={[{ id: 1, pinned: true }, { id: 3 }]}
+        activeId={1}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onRename={vi.fn()}
+        onCloseOthers={vi.fn()}
+        onNew={vi.fn()}
+        onNewWithShell={vi.fn()}
+        shells={[]}
+        onMove={vi.fn()}
+        onPaneAction={vi.fn()}
+        onTogglePin={onTogglePin}
+        hasSelection={() => false}
+        shortcuts={{}}
+      />,
+    );
+    return onTogglePin;
+  };
+
+  it("閉じるボタンの代わりにピンを出し、メニューで留め外しする", () => {
+    const onTogglePin = show();
+    expect(screen.getByRole("img", { name: "ピン留め" })).toBeInTheDocument();
+    expect(screen.getAllByLabelText("ターミナル を閉じる")).toHaveLength(1);
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "ピン留めを外す" }));
+    expect(onTogglePin).toHaveBeenCalledWith(1);
+    fireEvent.contextMenu(screen.getAllByText("ターミナル")[1]);
+    expect(
+      screen.getByRole("menuitem", { name: "タブをピン留め" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("menuitem", { name: "他のタブを閉じる" }),
+    ).toBeDisabled();
   });
 });

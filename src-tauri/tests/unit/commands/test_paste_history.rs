@@ -28,3 +28,13 @@ fn test_commands_stop_and_resume_recording() {
     record_paste_history(app.state(), "a".to_string(), false).expect("record");
     assert_eq!(load_paste_history(app.state(), false), ["a"]);
 }
+
+#[test]
+fn test_commands_import_except_skipped_texts() {
+    let app = tauri::test::mock_app();
+    app.manage(PasteHistory::new(None));
+    skip_paste_history(app.state(), "a".to_string());
+    import_paste_history(app.state(), "a".to_string(), false).expect("import");
+    import_paste_history(app.state(), "b".to_string(), false).expect("import");
+    assert_eq!(load_paste_history(app.state(), false), ["b"]);
+}

@@ -1,4 +1,4 @@
-//! 貼り付けの履歴を, 読み書きするコマンド.
+//! クリップボードの履歴を, 読み書きするコマンド.
 
 use tauri::State;
 
@@ -62,7 +62,40 @@ pub fn record_paste_history(
     history.record(&text, save)
 }
 
-/// 貼り付けを記録するかどうかを返します.
+/// ほかのアプリがクリップボードに入れた文字列を, 履歴に入れます.
+///
+/// # Arguments
+///
+/// * `history` - 履歴の状態.
+/// * `text` - 入れる文字列.
+/// * `save` - ファイルに保存するか (設定の `savePasteHistory`).
+///
+/// # Returns
+///
+/// 保存に失敗したら, その理由.
+#[tauri::command]
+#[specta::specta]
+pub fn import_paste_history(
+    history: State<'_, PasteHistory>,
+    text: String,
+    save: bool,
+) -> Result<(), String> {
+    history.import(&text, save)
+}
+
+/// この文字列を, 自動では履歴に入れないようにします.
+///
+/// # Arguments
+///
+/// * `history` - 履歴の状態.
+/// * `text` - 入れない文字列.
+#[tauri::command]
+#[specta::specta]
+pub fn skip_paste_history(history: State<'_, PasteHistory>, text: String) {
+    history.skip(&text);
+}
+
+/// クリップボードを記録するかどうかを返します.
 ///
 /// # Arguments
 ///
@@ -77,7 +110,7 @@ pub fn paste_recording(history: State<'_, PasteHistory>) -> bool {
     history.recording()
 }
 
-/// 貼り付けを記録するかどうかを変えます.
+/// クリップボードを記録するかどうかを変えます.
 ///
 /// # Arguments
 ///

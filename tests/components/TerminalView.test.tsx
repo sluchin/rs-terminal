@@ -99,6 +99,7 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   copy: "Mod+Shift+C",
   paste: "Mod+Shift+V",
   pasteHistory: "Mod+Shift+H",
+  selectAll: "Mod+Shift+A",
 };
 
 const config: Config = {
@@ -1059,7 +1060,8 @@ describe("TerminalView", () => {
   });
 
   describe("履歴", () => {
-    const setup = async (selection = "") => {
+    const setup = async (mode = "vt200", selection = "") => {
+      mocks.terminal.modes.mouseTrackingMode = mode;
       mocks.terminal.getSelection.mockReturnValue(selection);
       mocks.api.readClipboard.mockResolvedValue("from app");
       mocks.api.writeClipboard.mockResolvedValue(undefined);
@@ -1083,11 +1085,21 @@ describe("TerminalView", () => {
       return { handle: registry.get(3)!, element, view };
     };
 
-    it("貼り付けた文字列だけを残す。コピーは残さない", async () => {
-      const { handle } = await setup("copied");
+    /** 押して, `to` まで動かして放し, アプリがコピーする時間を進める. */
+    const mouse = async (element: Element, to: number, detail = 1) => {
+      vi.useFakeTimers();
+      fireEvent.mouseDown(element, { button: 0, clientX: 0 });
+      fireEvent.mouseUp(element, { button: 0, clientX: to, detail });
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      vi.useRealTimers();
+    };
+
+    it("コピーした文字列と、貼り付けた文字列を残す", async () => {
+      const { handle } = await setup("none", "copied");
       await act(async () => handle.copy());
       await act(async () => handle.paste());
       expect(mocks.api.recordPasteHistory.mock.calls).toEqual([
+        ["copied", true],
         ["from app", true],
       ]);
     });
@@ -1119,6 +1131,49 @@ describe("TerminalView", () => {
       );
       handle.resetAndClear();
       expect(mocks.terminal.reset).toHaveBeenCalled();
+    });
+
+    it("マウスを使うアプリでドラッグかダブルクリックをしたら、クリップボードを残す", async () => {
+      const { element } = await setup();
+      await mouse(element, 50);
+      expect(mocks.api.recordPasteHistory).toHaveBeenCalledWith(
+        "from app",
+        true,
+      );
+      mocks.api.recordPasteHistory.mockClear();
+      await mouse(element, 0, 2);
+      expect(mocks.api.recordPasteHistory).toHaveBeenCalledWith(
+        "from app",
+        true,
+      );
+    });
+
+    it("クリックだけのときと、マウスを使わないアプリでは、読まない", async () => {
+      const { element } = await setup();
+      await mouse(element, 0);
+      mocks.terminal.modes.mouseTrackingMode = "none";
+      await mouse(element, 50);
+      expect(mocks.api.readClipboard).not.toHaveBeenCalled();
+    });
+
+    it("端末の側で選んだときは、クリップボードを読まない", async () => {
+      const { element } = await setup("vt200", "shift selection");
+      await mouse(element, 50);
+      expect(mocks.api.readClipboard).not.toHaveBeenCalled();
+    });
+
+    it("クリップボードを読めなくても、例外にしない", async () => {
+      const { element } = await setup();
+      mocks.api.readClipboard.mockRejectedValue(new Error("empty"));
+      await mouse(element, 50);
+      expect(mocks.api.recordPasteHistory).not.toHaveBeenCalled();
+    });
+
+    it("履歴に残せなくても、例外にしない", async () => {
+      const { element } = await setup();
+      mocks.api.recordPasteHistory.mockRejectedValue(new Error("full"));
+      await mouse(element, 50);
+      expect(mocks.api.recordPasteHistory).toHaveBeenCalled();
     });
   });
 });

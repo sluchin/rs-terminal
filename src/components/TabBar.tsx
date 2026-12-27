@@ -55,6 +55,8 @@ export interface TabItem {
   name?: string;
   /** 端末のタイトル (シェルが送ったもの). 手で付けた名前が無いときに使う. 空なら, 「ターミナル」. */
   title?: string;
+  /** ピン留めしたか. */
+  pinned?: boolean;
 }
 
 /**
@@ -86,6 +88,8 @@ export interface TabBarProps {
   onPaneAction: (tabId: number, action: PaneAction) => void;
   /** タブの画面の文字を選んでいるかを返す (「コピー」と「選択解除」を選べるか). */
   hasSelection: (tabId: number) => boolean;
+  /** タブのピン留めと解除を選んだときに呼ぶ. */
+  onTogglePin: (tabId: number) => void;
   /** メニューの右に出すキー. */
   shortcuts: Partial<Record<PaneAction, string>>;
   /** 選んでいるタブの ID. */
@@ -126,6 +130,7 @@ export default function TabBar({
   onPaneAction,
   hasSelection,
   shortcuts,
+  onTogglePin,
   onClose,
   onRename,
   onCloseOthers,
@@ -201,6 +206,10 @@ export default function TabBar({
       pane(t("Reset"), "reset"),
       pane(t("Reset and clear"), "resetAndClear"),
       {
+        label: items[index].pinned ? t("Unpin tab") : t("Pin tab"),
+        onSelect: () => onTogglePin(tabId),
+      },
+      {
         label: t("Set title"),
         onSelect: () =>
           setRenaming({
@@ -210,7 +219,7 @@ export default function TabBar({
       },
       {
         label: t("Close other tabs"),
-        disabled: tabIds.length === 1,
+        disabled: items.every((item) => item.id === tabId || item.pinned),
         onSelect: () => onCloseOthers(tabId),
       },
       { label: t("Close tab"), onSelect: () => onClose(tabId) },
@@ -252,7 +261,7 @@ export default function TabBar({
   }, [dragging, tabIds]);
 
   return (
-    <div className="tab-bar" role="tablist">
+    <div className="tab-bar" role="tablist" data-tauri-drag-region>
       {items.map((item, index) => {
         const { id } = item;
         const label = tabLabel(item);
@@ -313,13 +322,20 @@ export default function TabBar({
                 {label}
               </button>
             )}
-            <button
-              aria-label={t("Close {name}", { name: label })}
-              className="tab-close"
-              onClick={() => onClose(id)}
-            >
-              ×
-            </button>
+            {item.pinned ? (
+              // 誤って閉じないように, 閉じるボタンの代わりに, ピンを出す
+              <span className="tab-pin" role="img" aria-label={t("Pinned")}>
+                📌
+              </span>
+            ) : (
+              <button
+                aria-label={t("Close {name}", { name: label })}
+                className="tab-close"
+                onClick={() => onClose(id)}
+              >
+                ×
+              </button>
+            )}
           </div>
         );
       })}
@@ -331,7 +347,11 @@ export default function TabBar({
       >
         +
       </button>
-      {trailing !== undefined && <div className="tab-trailing">{trailing}</div>}
+      {trailing !== undefined && (
+        <div className="tab-trailing" data-tauri-drag-region>
+          {trailing}
+        </div>
+      )}
       {menu !== null && (
         <ContextMenu
           x={menu.x}

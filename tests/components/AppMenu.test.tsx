@@ -25,7 +25,7 @@ describe("AppMenu", () => {
     ).toEqual([
       "新しいタブ",
       "新しいウィンドウ",
-      "貼り付けの履歴",
+      "クリップボードの履歴",
       "ログを開始",
       "rsterminal について",
     ]);
@@ -48,7 +48,9 @@ describe("AppMenu", () => {
     expect(onNewWindow).toHaveBeenCalledOnce();
 
     fireEvent.click(button);
-    fireEvent.click(screen.getByRole("menuitem", { name: "貼り付けの履歴" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "クリップボードの履歴" }),
+    );
     expect(onHistory).toHaveBeenCalledOnce();
 
     fireEvent.click(button);

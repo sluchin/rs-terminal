@@ -3,6 +3,8 @@
 //! Tauri アプリケーションの初期化, IPC ハンドラー (`commands` モジュール) の登録,
 //! 疑似端末 (`pty` モジュール) の管理, およびイベントループの実行を管理します.
 
+use tauri::Manager;
+
 /// フロントエンドと通信する IPC コマンドを提供するモジュール.
 pub mod commands;
 /// 設定ファイルを読み込むモジュール.
@@ -13,7 +15,7 @@ pub mod locale;
 pub mod logging;
 /// ネイティブのメニューバーを作るモジュール (macOS のみ).
 pub mod menu;
-/// 貼り付けの履歴を保存するモジュール.
+/// クリップボードの履歴を保存するモジュール.
 pub mod paste_history;
 /// 端末の出力をファイルへ記録するモジュール (ログの記録).
 pub mod session_log;
@@ -50,6 +52,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::paste_history::record_paste_history,
             commands::paste_history::paste_recording,
             commands::paste_history::set_paste_recording,
+            commands::paste_history::import_paste_history,
+            commands::paste_history::skip_paste_history,
+            commands::window::open_history::<tauri::Wry>,
             locale::ui_language,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,
@@ -94,6 +99,15 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // 貼り付ける先のウィンドウが無くなったら, 履歴のウィンドウも閉じる
+            if let tauri::WindowEvent::Destroyed = event {
+                let label = commands::window::history_label(window.label());
+                if let Some(history) = window.get_webview_window(&label) {
+                    if let Err(e) = history.close() {
+                        log::warn!("Failed to close the history window: {e}");
+                    }
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { .. } = event {
                 if let Some(window) = window_state::main_window(window) {
                     window_state::save(&window);

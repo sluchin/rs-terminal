@@ -9,6 +9,9 @@
   "permissions": [
     "core:default",
     "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging",
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "http://*" }, { "url": "https://*" }]
@@ -32,6 +35,9 @@
     "allow-record-paste-history",
     "allow-paste-recording",
     "allow-set-paste-recording",
+    "allow-import-paste-history",
+    "allow-skip-paste-history",
+    "allow-open-history",
     "dialog:allow-save",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text"
