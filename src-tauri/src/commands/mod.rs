@@ -10,5 +10,7 @@ pub mod paste_history;
 pub mod pty;
 /// 端末の出力の記録 (ログ) を, 始める・止めるコマンド.
 pub mod session_log;
+/// 新しいリリースをダウンロードするコマンド.
+pub mod updater;
 /// 新しいウィンドウを開くコマンド.
 pub mod window;

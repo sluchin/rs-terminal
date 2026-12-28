@@ -38,6 +38,7 @@
     "allow-import-paste-history",
     "allow-skip-paste-history",
     "allow-open-history",
+    "allow-download-update",
     "dialog:allow-save",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text"

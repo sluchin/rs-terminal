@@ -27,6 +27,7 @@ const COMMANDS: &[&str] = &[
     "import_paste_history",
     "skip_paste_history",
     "open_history",
+    "download_update",
 ];
 
 fn main() {

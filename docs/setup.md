@@ -78,6 +78,7 @@ rs-terminal/
 | `write_pty(id, data)` | 疑似端末へ入力を送る |
 | `resize_pty(id, rows, cols)` | 疑似端末の大きさを変える |
 | `stop_pty(id)` | 疑似端末を終了する |
+| `download_update()` | 新しいリリースをダウンロードして、署名を確かめる。入れ替えは、アプリが終わるときに行う |
 | `load_config()` | 設定ファイルを読み込む。読めなくても、既定の設定と理由を返す |
 
 疑似端末の ID は、フロントエンドが決めます。出力を受け取る側が、起動の前に登録できるようにするためです。
@@ -142,5 +143,5 @@ sudo apt install xvfb xdotool ibus ibus-mozc dbus
 | ワークフロー | 内容 |
 | :--- | :--- |
 | `ci.yml` | `main` への push と、すべての PR で実行する。`check` (整形、静的解析、テスト)、`coverage` (100% でなければ失敗)、`deploy-docs` (TypeDoc と `cargo doc` を GitHub Pages に公開) |
-| `release.yml` | `v*` のタグの push で、3 OS 向けにビルドして、GitHub Releases にドラフトを作る。手動でも実行できる (成果物は Artifacts) |
+| `release.yml` | `v*` のタグの push で、3 OS 向けにビルドして、更新ファイルに署名し、GitHub Releases にドラフトを作る (手順は [release.md](release.md))。手動でも実行できる (成果物は Artifacts) |
 | `debug-build.yml` | 手動で実行する。選んだ OS 向けのデバッグ版 (`tauri build --debug`) を作って、Artifacts に置く (14 日で消える) |

@@ -23,6 +23,15 @@
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* ipc: http://ipc.localhost https://api.github.com"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFCNEM0NjhBQURCNUJEMTgKUldRWXZiV3Rpa1pNcStvSUNPdUIyN1lHRVB1ZUJPRVFqaW5XN0pNU0QvaUI2VS9RNHR5ektmcEYK",
+      "endpoints": [
+        "https://github.com/sluchin/rs-terminal/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

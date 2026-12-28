@@ -297,6 +297,19 @@ export const commands = {
 	 *  成功した場合は [`Ok`]. 設定が無いか, 作成に失敗した場合は, 理由の文字列.
 	 */
 	newWindow: () => __TAURI_INVOKE<null>("new_window"),
+	/**
+	 *  新しいリリースをダウンロードして, 署名を確かめます. 入れ替えは, アプリが終わるときに行います.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `app` - アプリケーションのハンドル.
+	 *  * `pending` - 入れ替えを待つ更新.
+	 * 
+	 *  # Returns
+	 * 
+	 *  更新が見つからないとき, ダウンロードできないとき, 署名が合わないときは, その理由.
+	 */
+	downloadUpdate: () => __TAURI_INVOKE<null>("download_update"),
 };
 
 /* Types */

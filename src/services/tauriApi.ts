@@ -6,7 +6,7 @@ import {
   type ConfigResult_Serialize,
   type Keybindings_Serialize,
 } from "@/bindings";
-import { getName, getVersion } from "@tauri-apps/api/app";
+import { getBundleType, getName, getVersion } from "@tauri-apps/api/app";
 import { emit, emitTo, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -47,6 +47,22 @@ export async function logFrontendMessage(
   entries: FrontendLogEntry[],
 ): Promise<void> {
   await commands.logFrontendMessage(entries);
+}
+
+/**
+ * アプリの中で更新を入れ替えられるかを返す.
+ *
+ * @returns インストーラーやパッケージから入れたアプリなら `true`. 実行ファイルだけなら `false`.
+ */
+export async function canInstallUpdate(): Promise<boolean> {
+  return Boolean(await getBundleType());
+}
+
+/**
+ * 新しいリリースをダウンロードする. 入れ替えは, アプリが終わるときにバックエンドが行う.
+ */
+export async function downloadUpdate(): Promise<void> {
+  await commands.downloadUpdate();
 }
 
 /**

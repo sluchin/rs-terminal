@@ -92,6 +92,12 @@ const JA: Catalog = {
     "キーの割り当て {name} ({text}): {reason}",
   "the same key as {other}": "{other} と同じキー",
   "Version {version} is available": "新しい版 {version} があります",
+  "Version {version} will be installed when you quit":
+    "新しい版 {version} は、終了するときに入れ替えます",
+  "Could not download version {version}":
+    "新しい版 {version} をダウンロードできませんでした",
+  Update: "更新する",
+  "Downloading...": "ダウンロード中...",
   "Open the release page": "リリースページを開く",
 };
 

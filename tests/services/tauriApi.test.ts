@@ -23,7 +23,8 @@ const { emit, emitTo } = vi.hoisted(() => ({
   emit: vi.fn(),
   emitTo: vi.fn(),
 }));
-vi.mock("@tauri-apps/api/app", () => ({ getName, getVersion }));
+const getBundleType = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/app", () => ({ getBundleType, getName, getVersion }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ emit, emitTo, listen }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -43,7 +44,9 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 }));
 
 import {
+  canInstallUpdate,
   chooseLogFile,
+  downloadUpdate,
   isLogging,
   startLog,
   stopLog,
@@ -276,6 +279,19 @@ describe("tauriApi", () => {
 
   it("windowLabel は、このウィンドウの名前を返す", () => {
     expect(windowLabel()).toBe("w2");
+  });
+
+  it("canInstallUpdate は、パッケージから入れたアプリだけ true を返す", async () => {
+    getBundleType.mockResolvedValue("deb");
+    await expect(canInstallUpdate()).resolves.toBe(true);
+    getBundleType.mockResolvedValue(null);
+    await expect(canInstallUpdate()).resolves.toBe(false);
+  });
+
+  it("downloadUpdate は、download_update を呼ぶ", async () => {
+    invoke.mockResolvedValue(null);
+    await downloadUpdate();
+    expect(invoke).toHaveBeenCalledWith("download_update");
   });
 
   it("getAppInfo は、名前とバージョンを返す", async () => {

@@ -21,6 +21,8 @@ pub mod paste_history;
 pub mod session_log;
 /// 疑似端末 (PTY) と, 起動するシェルを決める処理は, rs-editor と共通の crate (`rs-pty`) にある.
 pub use rs_pty::{pty, shell};
+/// ダウンロードした更新を, アプリが終わるときまで持つモジュール.
+pub mod updater;
 /// ウィンドウの大きさ・位置・最大化の状態を保存して復元するモジュール.
 pub mod window_state;
 
@@ -58,6 +60,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             locale::ui_language,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,
+            commands::updater::download_update::<tauri::Wry>,
         ])
 }
 
@@ -87,6 +90,8 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::PendingUpdate::default())
         .manage(pty::PtyState::default())
         .manage(session_log::LogState::default())
         .manage(commands::window::WindowCounter::default())
@@ -123,6 +128,10 @@ pub fn run() {
                 if let Some(window) = window_state::main_window(app) {
                     window_state::save(&window);
                 }
+            }
+            // 全てのウィンドウが閉じた後に入れ替える. Windows では, ここでプロセスが終わる.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<updater::PendingUpdate>().install();
             }
         });
 }

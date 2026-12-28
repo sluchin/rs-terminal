@@ -69,6 +69,8 @@ vi.mock("@/components/TerminalView", async () => {
 });
 
 vi.mock("@/services/tauriApi", () => ({
+  canInstallUpdate: () => Promise.resolve(false),
+  downloadUpdate: vi.fn(),
   chooseLogFile: vi.fn(),
   isLogging: vi.fn(),
   startLog: vi.fn(),
