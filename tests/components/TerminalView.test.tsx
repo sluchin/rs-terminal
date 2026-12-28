@@ -888,17 +888,19 @@ describe("TerminalView", () => {
     const hover = (options: Hover) =>
       act(() => options.hover(new MouseEvent("mousemove"), URL_TEXT));
 
-    const click = (detail: number, button = 0) =>
-      new MouseEvent("mouseup", { detail, button });
+    const click = (init: MouseEventInit = { ctrlKey: true }) =>
+      new MouseEvent("mouseup", { detail: 1, button: 0, ...init });
 
-    it("左のダブルクリックでだけ、リンクを開く", async () => {
+    it("Ctrl か Cmd を押した左クリックでだけ、リンクを開く", async () => {
       const { activate } = await setup();
-      activate(click(1), URL_TEXT);
-      activate(click(2, 2), URL_TEXT);
-      activate(click(3), URL_TEXT);
+      activate(click({}), URL_TEXT);
+      activate(click({ detail: 2 }), URL_TEXT);
+      activate(click({ ctrlKey: true, button: 2 }), URL_TEXT);
+      activate(click({ ctrlKey: true, detail: 2 }), URL_TEXT);
       expect(mocks.openUrl).not.toHaveBeenCalled();
-      activate(click(2), URL_TEXT);
-      expect(mocks.openUrl).toHaveBeenCalledWith(URL_TEXT);
+      activate(click(), URL_TEXT);
+      activate(click({ metaKey: true }), URL_TEXT);
+      expect(mocks.openUrl.mock.calls).toEqual([[URL_TEXT], [URL_TEXT]]);
     });
 
     it("OSC 8 のリンクも、同じ処理で扱う", async () => {
@@ -922,7 +924,7 @@ describe("TerminalView", () => {
     it("開くのに失敗しても、例外にしない", async () => {
       mocks.openUrl.mockRejectedValue(new Error("denied"));
       const { activate } = await setup();
-      activate(click(2), URL_TEXT);
+      activate(click(), URL_TEXT);
       await act(async () => {});
       expect(mocks.openUrl).toHaveBeenCalled();
     });
@@ -1038,7 +1040,7 @@ describe("TerminalView", () => {
       expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
     });
 
-    it("リンクを開くダブルクリックでは、コピーしない", async () => {
+    it("リンクを開くクリックでは、コピーしない", async () => {
       const element = await setup();
       const [, options] = mocks.webLinks.mock.calls[0] as [
         unknown,
@@ -1048,7 +1050,7 @@ describe("TerminalView", () => {
         options.hover(new MouseEvent("mousemove"), "https://example.com/"),
       );
       fireEvent.mouseDown(element, { button: 0 });
-      fireEvent.mouseUp(element, { button: 0, detail: 2 });
+      fireEvent.mouseUp(element, { button: 0, detail: 1, ctrlKey: true });
       await act(async () => {});
       expect(mocks.api.writeClipboard).not.toHaveBeenCalled();
     });

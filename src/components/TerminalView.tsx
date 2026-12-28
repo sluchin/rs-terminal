@@ -49,6 +49,11 @@ const RESET =
   "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?2004l" +
   "\x1b[?1l\x1b>\x1b[?6l\x1b[4l\x1b[?7h\x1b[?1049l";
 
+/** リンクを開くキー (Ctrl, macOS は Cmd) を押しているか. */
+function opensLink(event: globalThis.MouseEvent): boolean {
+  return event.ctrlKey || event.metaKey;
+}
+
 /** リンクを, 既定のブラウザーで開く. */
 function openLink(url: string): void {
   openUrl(url).catch((e) => log.error("open_url failed", e));
@@ -76,7 +81,7 @@ export interface TerminalViewProps {
  * 選んだ文字列のコピーと貼り付けは, キー操作 (`copy`, `paste`) で行う.
  * 既定では, Tera Term と同じく, 右クリックで貼り付け (設定の `rightClickPaste`),
  * マウスで選んでボタンを放したときにコピーする (設定の `copyOnSelect`).
- * http と https のリンクは, ダブルクリックで開く.
+ * http と https のリンクは, Ctrl+クリック (macOS は Cmd+クリック) で開く.
  * 表示したらシェルを起動し, キー入力を疑似端末へ送り, 疑似端末の出力を端末に書く.
  * 表示の大きさが変わったら, 端末と疑似端末の大きさを合わせる.
  * 消えるときに, 疑似端末を終了する.
@@ -138,9 +143,12 @@ export default function TerminalView({
       linkRef.current = null;
       container.removeAttribute("title");
     };
-    // 誤って開かないよう, 左のダブルクリックでだけ開く (`detail` は, 続けて押した回数).
+    // 誤って開かないよう, Ctrl か Cmd を押した左クリックでだけ開く (`detail` は, 続けて押した回数で,
+    // 続けて押しても 1 回だけ開く).
     const activate = (event: globalThis.MouseEvent, url: string): void => {
-      if (event.button === 0 && event.detail === 2) openLink(url);
+      if (event.button === 0 && event.detail === 1 && opensLink(event)) {
+        openLink(url);
+      }
     };
     const terminal = new Terminal({
       linkHandler: { activate, hover, leave },
@@ -215,8 +223,8 @@ export default function TerminalView({
       selecting = null;
       rememberAppCopy(from, event);
       if (!configRef.current.copyOnSelect) return;
-      // リンクを開くダブルクリックは, 単語を選んでも, コピーしない.
-      if (event.detail === 2 && linkRef.current !== null) return;
+      // リンクを開くクリックでは, 単語を選んでも, コピーしない.
+      if (opensLink(event) && linkRef.current !== null) return;
       handle.copy().catch((e) => log.error("copy failed", e));
     };
     // アプリがマウスを使うなかの Shift での選択は, xterm.js が伝播を止めるので, キャプチャで受ける.
