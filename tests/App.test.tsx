@@ -77,7 +77,9 @@ vi.mock("@/services/tauriApi", () => ({
   stopLog: vi.fn(),
   getAppInfo: vi.fn(),
   onAboutRequested: vi.fn(),
+  listAdminShells: vi.fn(),
   listShells: vi.fn(),
+  openAdminWindow: vi.fn(),
   loadConfig: vi.fn(),
   newWindow: vi.fn(),
   quitApp: vi.fn(),
@@ -99,7 +101,9 @@ import {
   startLog,
   stopLog,
   getAppInfo,
+  listAdminShells,
   listShells,
+  openAdminWindow,
   loadConfig,
   newWindow,
   onAboutRequested,
@@ -185,6 +189,8 @@ describe("App", () => {
     handles.register = true;
     vi.clearAllMocks();
     vi.mocked(listShells).mockResolvedValue([]);
+    vi.mocked(listAdminShells).mockResolvedValue([]);
+    vi.mocked(openAdminWindow).mockResolvedValue(true);
     vi.mocked(onHistoryPaste).mockResolvedValue(() => {});
     vi.mocked(onLogFailed).mockImplementation(async (handler) => {
       logFailed = handler;
@@ -614,6 +620,38 @@ describe("App", () => {
       "aria-selected",
       "true",
     );
+  });
+
+  it("管理者として開く。やめたときは何も出さず、失敗したら理由を出して、閉じられる", async () => {
+    const cmd = [{ value: "cmd.exe", label: "cmd.exe" }];
+    vi.mocked(listShells).mockResolvedValue(cmd);
+    vi.mocked(listAdminShells).mockResolvedValue(cmd);
+    await renderApp();
+    const open = async () => {
+      fireEvent.contextMenu(screen.getAllByText("ターミナル")[0]);
+      await act(async () => {
+        fireEvent.click(screen.getByText("管理者として cmd.exe を開く"));
+      });
+    };
+    vi.mocked(openAdminWindow).mockResolvedValue(false);
+    await open();
+    expect(openAdminWindow).toHaveBeenCalledWith("cmd.exe");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // タブは増えない (別のウィンドウで開く)
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    vi.mocked(openAdminWindow).mockRejectedValue("denied");
+    await open();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "管理者として開けません: denied",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("管理者として開けるシェルの一覧を取れなくても、画面は使える", async () => {
+    vi.mocked(listAdminShells).mockRejectedValue(new Error("no list"));
+    await renderApp();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
 
   it("シェルの一覧を取れなくても、記録するだけで、画面は使える", async () => {

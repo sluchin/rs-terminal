@@ -127,12 +127,31 @@ export async function startPty(
 }
 
 /**
- * 新しいタブで選べるシェルの一覧を返す (Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかは空).
+ * 新しいタブで選べるシェルの一覧を返す (Windows は, `cmd.exe` と, 見つかった PowerShell と MinGW 系の bash. ほかは空).
  *
  * @returns 選べるシェル.
  */
 export function listShells(): Promise<ShellChoice[]> {
   return commands.listShells();
+}
+
+/**
+ * 管理者として開けるシェルの一覧を返す (Windows は, `cmd.exe` と, 見つかった PowerShell. ほかは空).
+ *
+ * @returns 管理者として開けるシェル.
+ */
+export function listAdminShells(): Promise<ShellChoice[]> {
+  return commands.listAdminShells();
+}
+
+/**
+ * 管理者として, 選んだシェルで, アプリをもう 1 つ起動する (Windows だけ). 確認の画面 (UAC) を待つ.
+ *
+ * @param shell - 最初のタブで使うシェル (`listAdminShells` が返した値).
+ * @returns 起動したら `true`, 確認の画面でやめたら `false`. 失敗したら, 理由の文字列で拒否する.
+ */
+export function openAdminWindow(shell: string): Promise<boolean> {
+  return commands.openAdminWindow(shell);
 }
 
 /**

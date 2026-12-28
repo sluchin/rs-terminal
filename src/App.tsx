@@ -39,9 +39,11 @@ import {
   openHistoryWindow,
   getAppInfo,
   isLogging,
+  listAdminShells,
   listShells,
   loadConfig,
   newWindow,
+  openAdminWindow,
   onAboutRequested,
   quitApp,
   readClipboard,
@@ -77,6 +79,10 @@ export default function App(): ReactElement | null {
   const [dismissed, setDismissed] = useState<string | null>(null);
   // 新しいタブで選べるシェル (右クリックのメニュー). 取れなくても, 既定のシェルで使える.
   const [shells, setShells] = useState<ShellChoice[]>([]);
+  // 管理者として開けるシェル (Windows だけ).
+  const [adminShells, setAdminShells] = useState<ShellChoice[]>([]);
+  // 管理者として開けなかった理由. 閉じるまで上に表示する.
+  const [adminError, setAdminError] = useState<string | null>(null);
   // 端末が登録する, 画面ごとの処理 (コピー, 貼り付け, 検索). 作り直さない.
   const [registry] = useState<PaneRegistry>(() => new Map());
   // 画面 (端末) ごとのタイトル. シェルが OSC 0/2 で送ったもの. タブの名前に使う.
@@ -159,6 +165,9 @@ export default function App(): ReactElement | null {
     listShells()
       .then(setShells)
       .catch((e) => log.error("list_shells failed", e));
+    listAdminShells()
+      .then(setAdminShells)
+      .catch((e) => log.error("list_admin_shells failed", e));
   }, []);
 
   // 履歴のウィンドウで選んだ文字列を, 選んでいる画面へ貼る.
@@ -234,6 +243,19 @@ export default function App(): ReactElement | null {
     } else {
       dispatch({ type: "closePane", paneId });
     }
+  };
+
+  /**
+   * 管理者として, 別のウィンドウを開く. 確認の画面でやめたときは, 何もしない.
+   *
+   * @param shell - 開くシェル.
+   */
+  const openAsAdmin = (shell: string): void => {
+    setAdminError(null);
+    openAdminWindow(shell).catch((e) => {
+      log.error("open_admin_window failed", e);
+      setAdminError(String(e));
+    });
   };
 
   /** 選んでいる画面の ID. */
@@ -319,6 +341,16 @@ export default function App(): ReactElement | null {
               <button onClick={() => setLogError(null)}>{t("Close")}</button>
             </div>
           )}
+          {adminError !== null && (
+            <div role="alert" className="config-error">
+              <div>
+                {t("Could not open as administrator: {error}", {
+                  error: translateMessage(adminError),
+                })}
+              </div>
+              <button onClick={() => setAdminError(null)}>{t("Close")}</button>
+            </div>
+          )}
           <TabBar
             tabs={state.tabs.map((tab) => ({
               id: tab.id,
@@ -355,6 +387,8 @@ export default function App(): ReactElement | null {
             onNew={() => dispatch({ type: "newTab" })}
             onNewWithShell={(shell) => dispatch({ type: "newTab", shell })}
             shells={shells}
+            onOpenAsAdmin={openAsAdmin}
+            adminShells={adminShells}
             onMove={(tabId, toIndex) =>
               dispatch({ type: "moveTab", tabId, toIndex })
             }

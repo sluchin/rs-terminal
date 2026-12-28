@@ -4,9 +4,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::config::{load_from, resolve_cwd, ConfigPath};
+use crate::elevate::InitialShell;
+use crate::powershell::detect_powershell;
 use crate::pty::{default_shell, PtySession, PtyState};
 use crate::session_log::LogState;
-use crate::shell::{choices, detect_mingw_shells, resolve, ShellChoice};
+use crate::shell::{choices, detect_mingw_shells, resolve, MingwShell, ShellChoice};
 
 /// 疑似端末の出力を, フロントエンドに知らせるイベントの名前. ペイロードは [`PtyOutput`].
 pub const EVENT_OUTPUT: &str = "pty-output";
@@ -45,11 +47,52 @@ pub struct PtyExit {
 ///
 /// # Returns
 ///
-/// Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかの OS は, 空.
+/// Windows は, `cmd.exe` と, 見つかった PowerShell と MinGW 系の bash. ほかの OS は, 空.
 #[tauri::command]
 #[specta::specta]
 pub fn list_shells() -> Vec<ShellChoice> {
-    choices(cfg!(windows), &detect_mingw_shells())
+    shell_list(cfg!(windows), &detect_mingw_shells(), detect_powershell())
+}
+
+/// 管理者のウィンドウで開けるシェルの一覧を返します (右クリックのメニューに出す).
+///
+/// # Returns
+///
+/// Windows は, `cmd.exe` と, 見つかった PowerShell. MinGW 系は, 普通の利用者の環境を使うので出さない. ほかの OS は, 空.
+#[tauri::command]
+#[specta::specta]
+pub fn list_admin_shells() -> Vec<ShellChoice> {
+    admin_shells(cfg!(windows), detect_powershell())
+}
+
+/// 新しいタブで選べるシェルを並べます. `cmd.exe`, PowerShell, MinGW 系の順.
+///
+/// # Arguments
+///
+/// * `windows` - Windows か.
+/// * `mingw` - 見つかった MinGW 系の bash.
+/// * `powershell` - 見つかった PowerShell.
+pub fn shell_list(
+    windows: bool,
+    mingw: &[MingwShell],
+    powershell: Vec<ShellChoice>,
+) -> Vec<ShellChoice> {
+    let mut shells = choices(windows, mingw);
+    // 先頭は cmd.exe. Windows 以外は空のまま
+    if windows {
+        shells.splice(1..1, powershell);
+    }
+    shells
+}
+
+/// 管理者のウィンドウで開けるシェルを並べます. `cmd.exe`, PowerShell の順.
+///
+/// # Arguments
+///
+/// * `windows` - Windows か.
+/// * `powershell` - 見つかった PowerShell.
+pub fn admin_shells(windows: bool, powershell: Vec<ShellChoice>) -> Vec<ShellChoice> {
+    shell_list(windows, &[], powershell)
 }
 
 /// シェルを疑似端末の中で起動します. 同じ ID の疑似端末が起動していれば, 終了させて置き換えます.
@@ -64,7 +107,8 @@ pub fn list_shells() -> Vec<ShellChoice> {
 /// * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 /// * `rows` - 行数.
 /// * `cols` - 桁数.
-/// * `shell` - このタブで使うシェル ([`list_shells`] が返した値). 無ければ, 設定のシェル.
+/// * `shell` - このタブで使うシェル ([`list_shells`] が返した値). 無ければ, 起動の引数で渡されたシェル
+///   (最初の疑似端末だけ. [`InitialShell`]), それも無ければ, 設定のシェル.
 ///
 /// # Returns
 ///
@@ -82,6 +126,7 @@ pub fn start_pty<R: Runtime>(
 ) -> Result<(), String> {
     // 起動のたびに読む (設定を直したあとに開く, 新しいタブと画面に反映する). 読めないときの知らせは, 起動のときに出している.
     let config = load_from(config_path.0.as_deref()).config;
+    let shell = shell.or_else(|| app.try_state::<InitialShell>()?.take(id));
     // 選んだシェルは, 設定の引数 (設定のシェル向け) を使わない.
     let (name, args) = match &shell {
         Some(choice) => (Some(choice.as_str()), &[][..]),

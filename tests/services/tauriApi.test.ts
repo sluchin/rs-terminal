@@ -74,7 +74,9 @@ import {
   onLogFailed,
   logFrontendMessage,
   onPtyExit,
+  listAdminShells,
   listShells,
+  openAdminWindow,
   onPtyOutput,
   quitApp,
   readClipboard,
@@ -205,6 +207,21 @@ describe("tauriApi", () => {
     invoke.mockResolvedValue(list);
     expect(await listShells()).toBe(list);
     expect(invoke).toHaveBeenCalledWith("list_shells");
+  });
+
+  it("listAdminShells は list_admin_shells を呼んで、結果を返す", async () => {
+    const list = [{ value: "cmd.exe", label: "cmd.exe" }];
+    invoke.mockResolvedValue(list);
+    expect(await listAdminShells()).toBe(list);
+    expect(invoke).toHaveBeenCalledWith("list_admin_shells");
+  });
+
+  it("openAdminWindow は open_admin_window をシェルつきで呼んで、結果を返す", async () => {
+    invoke.mockResolvedValue(true);
+    expect(await openAdminWindow("cmd.exe")).toBe(true);
+    expect(invoke).toHaveBeenCalledWith("open_admin_window", {
+      shell: "cmd.exe",
+    });
   });
 
   it("startPty は start_pty を ID と行数と桁数つきで呼ぶ", async () => {

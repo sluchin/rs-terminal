@@ -141,7 +141,8 @@ macOS では、`Ctrl` の代わりに `Cmd` でも操作できます。キーは
 
 Windows では、タブ (または `+`) を右クリックすると、メニューに、シェルを選ぶ項目が出ます。選んだシェルで、新しいタブを開きます。タブのメニューには、画面の操作とタブを閉じる項目も出ます。
 
-- メニューには、`cmd.exe` と、見つかった MinGW 系のシェル (`Git Bash`、`MSYS2`、`MSYS2 MinGW64`、`MSYS2 UCRT64`、`MinGW (MSYS 1.0)`) を出します。
+- メニューには、`cmd.exe`、見つかった PowerShell (`Windows PowerShell`、`PowerShell 7`)、見つかった MinGW 系のシェル (`Git Bash`、`MSYS2`、`MSYS2 MinGW64`、`MSYS2 UCRT64`、`MinGW (MSYS 1.0)`) を出します。
+- `cmd.exe` と PowerShell は、「管理者として ... を開く」も選べます。管理者のプログラムはこのウィンドウの中では動かせないので、確認の画面 (UAC) の後に、管理者の新しいウィンドウで開きます。
 - 選んだシェルには、設定の `shellArgs` を渡しません (`bash` は、ログインシェルで起動します)。
 - 新しいタブを、`+` やキーで開いたときは、設定の `shell` (無ければ `cmd.exe`) です。
 - 分割した画面は、設定の `shell` で起動します。

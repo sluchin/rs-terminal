@@ -108,6 +108,10 @@ export interface TabBarProps {
   onNewWithShell: (shell: string) => void;
   /** 右クリックのメニューに出すシェル. 空なら, メニューを出さない. */
   shells: ShellChoice[];
+  /** 右クリックのメニューで, 管理者として開くことを選んだときに, 選んだシェルの値で呼ぶ. */
+  onOpenAsAdmin: (shell: string) => void;
+  /** 管理者として開けるシェル. {@link TabBarProps.shells} の項目の後に出す. */
+  adminShells: ShellChoice[];
   /** タブ列の右端に置くもの (アプリのメニューのボタン). */
   trailing?: ReactNode;
   /** タブをドラッグして, 別のタブの位置で放したときに, 動かすタブの ID と動かした先の位置で呼ぶ. */
@@ -137,6 +141,8 @@ export default function TabBar({
   onNew,
   onNewWithShell,
   shells,
+  onOpenAsAdmin,
+  adminShells,
   onMove,
   trailing,
 }: TabBarProps): ReactElement {
@@ -361,6 +367,10 @@ export default function TabBar({
             ...shells.map((shell) => ({
               label: t("New tab with {shell}", { shell: shell.label }),
               onSelect: () => onNewWithShell(shell.value),
+            })),
+            ...adminShells.map((shell) => ({
+              label: t("Open {shell} as administrator", { shell: shell.label }),
+              onSelect: () => onOpenAsAdmin(shell.value),
             })),
           ]}
           onClose={() => setMenu(null)}

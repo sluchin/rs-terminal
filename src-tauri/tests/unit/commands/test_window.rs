@@ -33,3 +33,32 @@ fn test_capability_covers_the_new_window_labels() {
 fn names_the_history_window_after_its_owner() {
     assert_eq!(history_label("w2"), "history-w2");
 }
+
+#[test]
+fn test_open_admin_passes_the_shell_and_reports_the_result() {
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    static CALLS: Mutex<Vec<(PathBuf, Vec<String>)>> = Mutex::new(Vec::new());
+    fn record(program: &Path, args: &[&str]) -> Result<Elevated, String> {
+        let args = args.iter().map(ToString::to_string).collect();
+        CALLS.lock().unwrap().push((program.to_path_buf(), args));
+        Ok(Elevated::Started)
+    }
+    let program = Path::new("/opt/rsterminal");
+    assert_eq!(open_admin(program, "cmd.exe", record), Ok(true));
+    assert_eq!(
+        *CALLS.lock().unwrap(),
+        [(
+            program.to_path_buf(),
+            vec!["--shell".to_string(), "cmd.exe".to_string()]
+        )]
+    );
+    // 確認の画面でやめたときと, 起動できなかったとき
+    assert_eq!(
+        open_admin(program, "cmd.exe", |_, _| Ok(Elevated::Cancelled)),
+        Ok(false)
+    );
+    let failed = open_admin(program, "cmd.exe", |_, _| Err("denied".to_string()));
+    assert_eq!(failed, Err("denied".to_string()));
+}

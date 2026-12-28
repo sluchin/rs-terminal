@@ -9,6 +9,8 @@ use tauri::Manager;
 pub mod commands;
 /// 設定ファイルを読み込むモジュール.
 pub mod config;
+/// 管理者として, このアプリケーションをもう 1 つ起動するモジュール (Windows だけ).
+pub mod elevate;
 /// 画面の言語を、環境変数から決めるモジュール.
 pub mod locale;
 /// 標準エラー出力とログファイルへのログ出力を設定するモジュール.
@@ -17,6 +19,8 @@ pub mod logging;
 pub mod menu;
 /// クリップボードの履歴を保存するモジュール.
 pub mod paste_history;
+/// Windows の PowerShell を探すモジュール.
+pub mod powershell;
 /// 端末の出力をファイルへ記録するモジュール (ログの記録).
 pub mod session_log;
 /// 疑似端末 (PTY) と, 起動するシェルを決める処理は, rs-editor と共通の crate (`rs-pty`) にある.
@@ -40,6 +44,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .commands(tauri_specta::collect_commands![
             commands::pty::start_pty::<tauri::Wry>,
             commands::pty::list_shells,
+            commands::pty::list_admin_shells,
             commands::pty::write_pty,
             commands::pty::resize_pty,
             commands::pty::stop_pty,
@@ -60,6 +65,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             locale::ui_language,
             commands::frontend_log::log_frontend_message,
             commands::window::new_window::<tauri::Wry>,
+            commands::window::open_admin_window,
             commands::updater::download_update::<tauri::Wry>,
         ])
 }
@@ -86,6 +92,17 @@ pub fn run() {
     let builder = builder
         .menu(menu::build)
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()));
+    // 管理者のプロセスでは, WebView のデータのディレクトリを変えるので, ウィンドウは `setup` で作る
+    let initial_shell = elevate::InitialShell::from_args(std::env::args());
+    let elevated = initial_shell
+        .webview_data_directory(std::path::Path::new(""))
+        .is_some();
+    let mut context = tauri::generate_context!();
+    if elevated {
+        for window in &mut context.config_mut().app.windows {
+            window.create = false;
+        }
+    }
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
@@ -93,11 +110,18 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
         .manage(pty::PtyState::default())
+        .manage(initial_shell)
         .manage(session_log::LogState::default())
         .manage(commands::window::WindowCounter::default())
         .manage(config::ConfigPath::default_location())
         .manage(paste_history::PasteHistory::default_location())
-        .setup(|app| {
+        .setup(move |app| {
+            if elevated {
+                for config in app.config().app.windows.clone() {
+                    let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+                    commands::window::build_window(app.handle(), builder)?;
+                }
+            }
             if let Some(window) = window_state::main_window(app) {
                 window_state::restore(&window);
             }
@@ -120,7 +144,7 @@ pub fn run() {
             }
         })
         .invoke_handler(specta.invoke_handler())
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             // macOS の Cmd+Q のように, ウィンドウを閉じる操作を経ずに終了する場合も保存する.

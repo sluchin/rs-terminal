@@ -63,6 +63,8 @@ const JA: Catalog = {
   Terminal: "ターミナル",
   "Close {name}": "{name} を閉じる",
   "New tab with {shell}": "{shell} で新しいタブ",
+  "Open {shell} as administrator": "管理者として {shell} を開く",
+  "Could not open as administrator: {error}": "管理者として開けません: {error}",
   Log: "ログ",
   "Could not start: {error}": "起動に失敗しました: {error}",
   "Could not open a pseudo terminal: {error}": "疑似端末を作れない: {error}",

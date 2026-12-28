@@ -16,6 +16,8 @@ describe("TabBar", () => {
       onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
+      onOpenAsAdmin: vi.fn(),
+      adminShells: [] as ShellChoice[],
       shells: [] as ShellChoice[],
       onMove: vi.fn(),
     };
@@ -76,6 +78,8 @@ describe("TabBar", () => {
       onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
+      onOpenAsAdmin: vi.fn(),
+      adminShells: [] as ShellChoice[],
       shells: [] as ShellChoice[],
       onMove: vi.fn(),
     };
@@ -157,8 +161,12 @@ describe("TabBar の右クリックのメニュー", () => {
     { value: "cmd.exe", label: "cmd.exe" },
     { value: "git-bash", label: "Git Bash" },
   ];
-  const setupMenu = (shells: ShellChoice[]) => {
+  const setupMenu = (
+    shells: ShellChoice[],
+    adminShells: ShellChoice[] = [],
+  ) => {
     const onNewWithShell = vi.fn();
+    const onOpenAsAdmin = vi.fn();
     const onClose = vi.fn();
     const onRename = vi.fn();
     const onPaneAction = vi.fn();
@@ -178,10 +186,19 @@ describe("TabBar の右クリックのメニュー", () => {
         onNew={vi.fn()}
         onNewWithShell={onNewWithShell}
         shells={shells}
+        onOpenAsAdmin={onOpenAsAdmin}
+        adminShells={adminShells}
         onMove={vi.fn()}
       />,
     );
-    return { onNewWithShell, onClose, onRename, onPaneAction, onCloseOthers };
+    return {
+      onNewWithShell,
+      onOpenAsAdmin,
+      onClose,
+      onRename,
+      onPaneAction,
+      onCloseOthers,
+    };
   };
 
   it("タブを右クリックすると、画面の操作、タブを閉じる項目、シェルを選ぶ項目を出し、シェルを選ぶと、そのシェルで新しいタブを作る", () => {
@@ -207,6 +224,20 @@ describe("TabBar の右クリックのメニュー", () => {
     expect(onNewWithShell).toHaveBeenCalledWith("git-bash");
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("管理者として開く項目は、シェルを選ぶ項目の後に出し、選んだシェルの値を渡す", () => {
+    const { onOpenAsAdmin, onNewWithShell } = setupMenu(SHELLS, [SHELLS[0]]);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "新しいタブ" }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "cmd.exe で新しいタブ",
+      "Git Bash で新しいタブ",
+      "管理者として cmd.exe を開く",
+    ]);
+    fireEvent.click(items[2]);
+    expect(onOpenAsAdmin).toHaveBeenCalledWith("cmd.exe");
+    expect(onNewWithShell).not.toHaveBeenCalled();
   });
 
   it("「タブを閉じる」を選ぶと、右クリックしたタブを閉じる (選んでいないタブでも)", () => {
@@ -275,6 +306,8 @@ describe("TabBar の右クリックのメニュー", () => {
         onCloseOthers={vi.fn()}
         onNew={vi.fn()}
         onNewWithShell={vi.fn()}
+        onOpenAsAdmin={vi.fn()}
+        adminShells={[]}
         shells={[]}
         onMove={vi.fn()}
       />,
@@ -318,6 +351,8 @@ describe("TabBar の右端", () => {
       onCloseOthers: vi.fn(),
       onNew: vi.fn(),
       onNewWithShell: vi.fn(),
+      onOpenAsAdmin: vi.fn(),
+      adminShells: [] as ShellChoice[],
       shells: [] as ShellChoice[],
       onMove: vi.fn(),
     };
@@ -357,6 +392,8 @@ describe("TabBar の名前", () => {
         onCloseOthers={vi.fn()}
         onNew={vi.fn()}
         onNewWithShell={vi.fn()}
+        onOpenAsAdmin={vi.fn()}
+        adminShells={[]}
         shells={[]}
         onMove={vi.fn()}
       />,
@@ -455,6 +492,8 @@ describe("TabBar のピン留め", () => {
         onCloseOthers={vi.fn()}
         onNew={vi.fn()}
         onNewWithShell={vi.fn()}
+        onOpenAsAdmin={vi.fn()}
+        adminShells={[]}
         shells={[]}
         onMove={vi.fn()}
         onPaneAction={vi.fn()}

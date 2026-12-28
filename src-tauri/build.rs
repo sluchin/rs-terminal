@@ -7,6 +7,7 @@
 const COMMANDS: &[&str] = &[
     "start_pty",
     "list_shells",
+    "list_admin_shells",
     "write_pty",
     "resize_pty",
     "stop_pty",
@@ -14,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "ui_language",
     "log_frontend_message",
     "new_window",
+    "open_admin_window",
     "start_log",
     "stop_log",
     "is_logging",

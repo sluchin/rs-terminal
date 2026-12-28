@@ -17,7 +17,8 @@ export const commands = {
 	 *  * `id` - 疑似端末の ID (フロントエンドが決める. 出力を受け取る側が先に用意できるように).
 	 *  * `rows` - 行数.
 	 *  * `cols` - 桁数.
-	 *  * `shell` - このタブで使うシェル ([`list_shells`] が返した値). 無ければ, 設定のシェル.
+	 *  * `shell` - このタブで使うシェル ([`list_shells`] が返した値). 無ければ, 起動の引数で渡されたシェル
+	 *    (最初の疑似端末だけ. [`InitialShell`]), それも無ければ, 設定のシェル.
 	 * 
 	 *  # Returns
 	 * 
@@ -29,9 +30,17 @@ export const commands = {
 	 * 
 	 *  # Returns
 	 * 
-	 *  Windows は, `cmd.exe` と, 見つかった MinGW 系の bash. ほかの OS は, 空.
+	 *  Windows は, `cmd.exe` と, 見つかった PowerShell と MinGW 系の bash. ほかの OS は, 空.
 	 */
 	listShells: () => __TAURI_INVOKE<ShellChoice[]>("list_shells"),
+	/**
+	 *  管理者のウィンドウで開けるシェルの一覧を返します (右クリックのメニューに出す).
+	 * 
+	 *  # Returns
+	 * 
+	 *  Windows は, `cmd.exe` と, 見つかった PowerShell. MinGW 系は, 普通の利用者の環境を使うので出さない. ほかの OS は, 空.
+	 */
+	listAdminShells: () => __TAURI_INVOKE<ShellChoice[]>("list_admin_shells"),
 	/**
 	 *  疑似端末に文字列を書き込みます (キー入力の送信).
 	 * 
@@ -297,6 +306,20 @@ export const commands = {
 	 *  成功した場合は [`Ok`]. 設定が無いか, 作成に失敗した場合は, 理由の文字列.
 	 */
 	newWindow: () => __TAURI_INVOKE<null>("new_window"),
+	/**
+	 *  管理者として, 選んだシェルで, このアプリケーションをもう 1 つ起動します (Windows だけ).
+	 * 
+	 *  確認の画面 (UAC) を待つあいだ, 画面を止めないように, 非同期にしています.
+	 * 
+	 *  # Arguments
+	 * 
+	 *  * `shell` - 最初のタブで使うシェル ([`crate::commands::pty::list_admin_shells`] が返した値).
+	 * 
+	 *  # Returns
+	 * 
+	 *  起動したら `true`, 確認の画面でやめたら `false`. 起動できなければ, 理由の文字列.
+	 */
+	openAdminWindow: (shell: string) => __TAURI_INVOKE<boolean>("open_admin_window", { shell }),
 	/**
 	 *  新しいリリースをダウンロードして, 署名を確かめます. 入れ替えは, アプリが終わるときに行います.
 	 * 

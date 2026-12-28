@@ -115,6 +115,58 @@ fn test_start_pty_with_an_unknown_mingw_name_fails() {
     let _ = result;
 }
 
+#[cfg(unix)]
+#[test]
+fn test_start_pty_uses_the_initial_shell_only_for_the_first_terminal() {
+    let app = tauri::test::mock_app();
+    app.manage(PtyState::default());
+    app.manage(LogState::default());
+    let args = ["rsterminal", "--shell", "/bin/sh"].map(String::from);
+    app.manage(InitialShell::from_args(args));
+    let config_dir = tempfile::tempdir().expect("tempdir");
+    let config_file = config_dir.path().join("config.json");
+    // 設定のシェルは, 存在しない. 引数のシェルが使われれば, 起動できる.
+    std::fs::write(
+        &config_file,
+        r#"{ "shell": "/nonexistent/rsterminal-shell" }"#,
+    )
+    .expect("write config");
+    app.manage(ConfigPath(Some(config_file)));
+    let handle = app.handle().clone();
+    start_pty(handle.clone(), app.state(), app.state(), 9, 24, 80, None).expect("start");
+    // 2 つ目の画面は, 設定のシェルを使う
+    assert!(start_pty(handle, app.state(), app.state(), 10, 24, 80, None).is_err());
+    stop_pty(app.state(), app.state(), 9);
+}
+
+#[test]
+fn test_shell_list_puts_powershell_after_cmd() {
+    use crate::shell::MingwShell;
+    let pwsh = ShellChoice {
+        value: "C:\\pwsh.exe".to_string(),
+        label: "PowerShell 7".to_string(),
+    };
+    let mingw = [MingwShell {
+        name: "git-bash",
+        bash: "C:\\Git\\bin\\bash.exe".into(),
+        msystem: None,
+    }];
+    let values = |shells: Vec<ShellChoice>| -> Vec<String> {
+        shells.into_iter().map(|shell| shell.value).collect()
+    };
+    assert_eq!(
+        values(shell_list(true, &mingw, vec![pwsh.clone()])),
+        ["cmd.exe", "C:\\pwsh.exe", "git-bash"]
+    );
+    // 管理者のウィンドウには, MinGW 系を出さない
+    assert_eq!(
+        values(admin_shells(true, vec![pwsh.clone()])),
+        ["cmd.exe", "C:\\pwsh.exe"]
+    );
+    assert!(shell_list(false, &mingw, vec![pwsh.clone()]).is_empty());
+    assert!(admin_shells(false, vec![pwsh]).is_empty());
+}
+
 #[test]
 fn test_list_shells_is_empty_except_on_windows() {
     if !cfg!(windows) {
@@ -166,4 +218,13 @@ fn test_start_pty_reports_a_log_that_cannot_be_written() {
     assert_eq!(payload, r#"{"id":10,"message":"disk full"}"#);
     assert!(std::io::Write::flush(&mut Broken).is_ok());
     stop_pty(app.state(), app.state(), 10);
+}
+
+#[test]
+fn test_list_admin_shells_is_empty_except_on_windows() {
+    if !cfg!(windows) {
+        assert!(list_admin_shells().is_empty());
+    } else {
+        assert_eq!(list_admin_shells()[0].value, "cmd.exe");
+    }
 }
