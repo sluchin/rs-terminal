@@ -96,6 +96,9 @@ export default function App(): ReactElement | null {
   // 「〜について」のダイアログに出す, アプリの名前とバージョン. null なら, ダイアログを出さない.
   const [about, setAbout] = useState<AppInfo | null>(null);
 
+  // 「≡」のメニューの「更新を確認」を選ぶたびに増やし, 今すぐ調べ直す頼みにする
+  const [updateCheckRequest, setUpdateCheckRequest] = useState(0);
+
   const savePasteHistory = loaded?.config.savePasteHistory ?? true;
 
   // ほかのアプリでコピーした文字列を, 履歴に入れる.
@@ -330,7 +333,10 @@ export default function App(): ReactElement | null {
               </button>
             </div>
           )}
-          <UpdateNotice enabled={loaded.config.checkForUpdates} />
+          <UpdateNotice
+            enabled={loaded.config.checkForUpdates}
+            checkRequest={updateCheckRequest}
+          />
           {logError !== null && (
             <div role="alert" className="config-error">
               <div>
@@ -403,6 +409,7 @@ export default function App(): ReactElement | null {
                   onToggleLog={toggleLog}
                   logging={logging}
                   onOpen={refreshLogging}
+                  onCheckForUpdates={() => setUpdateCheckRequest((n) => n + 1)}
                   onAbout={showAbout}
                 />
                 {frameless && <WindowControls />}

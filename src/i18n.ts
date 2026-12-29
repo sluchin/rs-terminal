@@ -101,6 +101,8 @@ const JA: Catalog = {
   Update: "更新する",
   "Downloading...": "ダウンロード中...",
   "Open the release page": "リリースページを開く",
+  "Check for updates": "更新を確認",
+  "No updates found": "新しい版はありません",
 };
 
 /** 言語ごとの翻訳の表. */

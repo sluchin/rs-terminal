@@ -9,6 +9,7 @@ const setup = () => {
     onNewWindow: vi.fn(),
     onToggleLog: vi.fn(),
     onOpen: vi.fn(),
+    onCheckForUpdates: vi.fn(),
     onAbout: vi.fn(),
   };
   const view = render(<AppMenu {...handlers} logging={false} />);
@@ -27,6 +28,7 @@ describe("AppMenu", () => {
       "新しいウィンドウ",
       "クリップボードの履歴",
       "ログを開始",
+      "更新を確認",
       "rsterminal について",
     ]);
     expect(screen.getByRole("button", { name: "メニュー" })).toHaveAttribute(
@@ -36,7 +38,8 @@ describe("AppMenu", () => {
   });
 
   it("項目を選ぶと、その処理を呼んで、メニューを閉じる", () => {
-    const { onNewTab, onNewWindow, onHistory, onAbout } = setup();
+    const { onNewTab, onNewWindow, onHistory, onCheckForUpdates, onAbout } =
+      setup();
     const button = screen.getByRole("button", { name: "メニュー" });
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("menuitem", { name: "新しいタブ" }));
@@ -54,6 +57,10 @@ describe("AppMenu", () => {
     expect(onHistory).toHaveBeenCalledOnce();
 
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole("menuitem", { name: "更新を確認" }));
+    expect(onCheckForUpdates).toHaveBeenCalledOnce();
+
+    fireEvent.click(button);
     fireEvent.click(
       screen.getByRole("menuitem", { name: "rsterminal について" }),
     );
@@ -67,6 +74,7 @@ describe("AppMenu", () => {
       onNewTab,
       onNewWindow,
       onHistory,
+      onCheckForUpdates,
       onAbout,
       rerender,
     } = setup();
@@ -81,6 +89,7 @@ describe("AppMenu", () => {
         onNewWindow={onNewWindow}
         onToggleLog={onToggleLog}
         onOpen={onOpen}
+        onCheckForUpdates={onCheckForUpdates}
         onAbout={onAbout}
         logging
       />,

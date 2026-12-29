@@ -325,6 +325,16 @@ describe("App", () => {
     expect(screen.getAllByRole("tab")).toHaveLength(2);
   });
 
+  it("「≡」のメニューの「更新を確認」で、今すぐ調べ直す頼みを増やす", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "更新を確認" }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "更新を確認" }));
+    await act(async () => {});
+  });
+
   it("「≡」のメニューの「新しいウィンドウ」で、新しいウィンドウを開く。失敗しても、画面は使える", async () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));

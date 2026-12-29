@@ -17,6 +17,8 @@ export interface AppMenuProps {
   logging: boolean;
   /** メニューを開くときに呼ぶ (記録中かを, 調べ直すため). */
   onOpen: () => void;
+  /** 「更新を確認」を選んだときに呼ぶ. */
+  onCheckForUpdates: () => void;
   /** 「〜について」を選んだときに呼ぶ. */
   onAbout: () => void;
 }
@@ -24,8 +26,8 @@ export interface AppMenuProps {
 /**
  * タブ列の右端に置く, 「≡」のボタンと, アプリのメニュー.
  *
- * メニューには, 新しいタブ, 新しいウィンドウ, クリップボードの履歴, ログの開始 (記録中は停止), 「〜について」を出す.
- * ボタンの下に, 右端をそろえて開く. 項目を選ぶ, 外を押す, Esc を押すと, 閉じる.
+ * メニューには, 新しいタブ, 新しいウィンドウ, クリップボードの履歴, ログの開始 (記録中は停止), 更新の確認,
+ * 「〜について」を出す. ボタンの下に, 右端をそろえて開く. 項目を選ぶ, 外を押す, Esc を押すと, 閉じる.
  *
  * @param props - {@link AppMenuProps}.
  * @returns ボタンと, 開いているメニューを表す要素.
@@ -37,6 +39,7 @@ export default function AppMenu({
   onToggleLog,
   logging,
   onOpen,
+  onCheckForUpdates,
   onAbout,
 }: AppMenuProps): ReactElement {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -81,6 +84,7 @@ export default function AppMenu({
               label: logging ? t("Stop logging") : t("Start logging"),
               onSelect: onToggleLog,
             },
+            { label: t("Check for updates"), onSelect: onCheckForUpdates },
             { label: t("About {name}", { name: APP_NAME }), onSelect: onAbout },
           ]}
           onClose={() => setAnchor(null)}
